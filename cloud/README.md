@@ -1,6 +1,6 @@
 # Cloud SMART-TPS
 
-Compose untuk sisi *cloud* pada arsitektur Pi-lab v2 (gerbang MQTT, pemroses aliran, penyimpanan, *dashboard*, model). Saat ini sampai **tahap 4**: EMQX (TLS + login), Node-RED sebagai pemroses data, PostgreSQL untuk data panas, MinIO untuk data mentah, dan Grafana untuk *dashboard* serta *alert* Telegram.
+Compose untuk sisi *cloud* pada arsitektur Pi-lab v2 (gerbang MQTT, pemroses aliran, penyimpanan, *dashboard*, model). Saat ini sampai **tahap 7**: EMQX (TLS + login), Node-RED sebagai pemroses data, PostgreSQL untuk data panas, MinIO untuk data mentah, Grafana untuk *dashboard* serta *alert* Telegram, dan latih ulang model dengan MLflow.
 
 | *Service* | *Image* | Port di komputer | Fungsi |
 | --- | --- | --- | --- |
@@ -9,6 +9,8 @@ Compose untuk sisi *cloud* pada arsitektur Pi-lab v2 (gerbang MQTT, pemroses ali
 | `nodered` | dibangun dari `nodered/Dockerfile` (`nodered/node-red:5.0.10` + `pg`, `minio`) | 127.0.0.1:11880 (editor) | Memeriksa pesan sensor, menyimpan ke PostgreSQL dan MinIO |
 | `minio` | `cgr.dev/chainguard/minio` (dipatok *digest*, RELEASE.2026-11-16) | 127.0.0.1:19001 (konsol) | Arsip pesan mentah, bahan latih ulang model |
 | `grafana` | `grafana/grafana:13.3.1` | 127.0.0.1:13000 | *Dashboard* dan *alert* ke Telegram |
+| `mlflow` | `ghcr.io/mlflow/mlflow:v3.18.0` | 127.0.0.1:15000 (UI) | Catatan setiap latih ulang dan daftar versi model |
+| `retrain` | dibangun dari `retrain/Dockerfile` | - | Latih ulang terjadwal dari data mentah MinIO |
 
 EMQX 6.x berlisensi BSL 1.1 dan gratis untuk satu *node* (lisensi *community*). MinIO berhenti merilis *image* Docker resmi sejak Oktober 2025, jadi dipakai *image* Chainguard yang dibangun dari kode sumber MinIO; hanya tag `latest` yang gratis, sehingga dipatok dengan *digest*.
 
@@ -86,6 +88,24 @@ Tanpa token, *alert* tetap dievaluasi dan terlihat di Grafana, tetapi pengiriman
 
 PostgreSQL dengan volume lama (dibuat sebelum tahap 4) belum punya akun `grafana`. Buat sekali: `docker compose up -d postgres && docker compose exec postgres sh /docker-entrypoint-initdb.d/02-grafana-user.sh`.
 
+## Latih ulang model
+
+`retrain/retrain.py` berjalan terus dan melatih ulang model seminggu sekali (`RETRAIN_INTERVAL_HOURS`, dihitung dari run terakhir di MLflow, jadi tidak ikut ter-*reset* saat container restart):
+
+1. Ambil pesan mentah `RETRAIN_DAYS` hari terakhir (bawaan 30) dari *bucket* MinIO `smarttps-raw`.
+2. Buang pesan rusak, pesan tanpa suhu/kelembapan, dan duplikat (`node`, `seq`), lalu susun 11 fitur seperti model V2. Bila kurang dari `RETRAIN_MIN_SAMPLES` baris (bawaan 1.000), latih ulang dilewati.
+3. Jalankan `train()` di `retrain/train.py`.
+4. Ubah ke ONNX dengan `edge/model-ai/export_onnx.py` (sama dengan model yang terpasang di Pi), lalu pastikan ONNX memilih *cluster* yang sama dengan scikit-learn.
+5. Catat ke MLflow (eksperimen `smarttps-retrain`): parameter, metrik, file `ml_models/` (format sama dengan Django), dan model ONNX. Model didaftarkan sebagai versi baru `smarttps-kmeans` dengan alias `candidate`.
+
+Model *candidate* belum dipasang ke Pi. Persetujuan lewat Telegram dan pemasangannya oleh model-manager ada di tahap 8.
+
+**`train()` adalah bagian tim AI.** Kontraknya ada di awal `retrain/train.py`: masukan tabel 11 fitur, keluaran *scaler*, KMeans, *label map*, dan metrik. Isinya sementara meniru model V2 (StandardScaler, KMeans k=3), dengan penamaan *cluster* berdasarkan jarak *centroid* ke titik udara bersih (ln(Rs/R0) = 0). Aturan penamaan ini perlu dikonfirmasi tim AI, karena notebook memakai rata-rata menit 1-60 yang tidak ada di data lapangan.
+
+Latih ulang manual: `docker compose run --rm retrain python -u retrain.py --once`.
+
+UI MLflow: http://localhost:15000 (tanpa login, hanya dari komputer ini). Metadata MLflow di SQLite dan file model di volume `mlflow_data`.
+
 ## Database
 
 `postgres/init.sql` membuat tabel `monitor_node` dan `monitor_reading`, sama persis dengan migrasi Django #11, lalu mendaftarkan N1-N4. Skrip ini hanya berjalan saat volume `pg_data` masih kosong. Untuk mengulang dari nol: `docker compose down -v` (seluruh data ikut terhapus).
@@ -96,5 +116,6 @@ Masuk ke psql: `docker compose exec postgres psql -U smarttps -d smarttps`.
 
 - Port 15432 dan 11883 dipakai karena 5432 dan 1883 sudah dipakai PostgreSQL dan Mosquitto di Windows.
 - Listener TLS 8883 memakai sertifikat dari CA sendiri (`certs/`, dibuat `setup.sh`), dengan SAN `host.docker.internal`, `localhost`, `emqx`, `127.0.0.1`.
-- Pemakaian memori setelah uji: EMQX sekitar 435 MiB, Grafana sekitar 270 MiB, Node-RED sekitar 100 MiB, MinIO sekitar 70 MiB, PostgreSQL sekitar 40 MiB (total sekitar 920 MiB).
+- Pemakaian memori setelah uji (24 Nov): Grafana sekitar 525 MiB, EMQX sekitar 445 MiB, MLflow sekitar 365 MiB, MinIO sekitar 245 MiB, retrain sekitar 200 MiB, Node-RED sekitar 70 MiB, PostgreSQL sekitar 45 MiB (total sekitar 1,9 GiB).
+- MLflow dijalankan dengan `MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false` dan `--workers 1`. Pengaturan bawaannya memakan sekitar 2,4 GiB RAM.
 - Di WSL, distro Ubuntu mati sendiri bila tidak ada terminal Ubuntu yang terbuka, dan semua container ikut berhenti. Biarkan satu terminal Ubuntu terbuka selama menguji. Di Pi dan VPS hal ini tidak terjadi.

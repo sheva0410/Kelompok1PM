@@ -1,5 +1,5 @@
 # Cloud SMART-TPS: gerbang MQTT (EMQX), Node-RED (pemroses data), PostgreSQL (data panas),
-# MinIO (data mentah), Grafana (dashboard dan alert Telegram).
+# MinIO (data mentah), Grafana (dashboard dan alert Telegram), MLflow dan latih ulang model.
 # Jalankan dari Ubuntu (WSL) atau VPS: docker compose up -d
 name: smarttps-cloud
 
@@ -116,7 +116,41 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    restart: unless-stopped
+    # metadata di SQLite, file model di volume yang sama; diakses klien lewat server (proxy artefak).
+    # Hemat RAM: job runner (huey) untuk fitur GenAI tidak dipakai, dan 1 worker cukup. Bawaannya ada
+    # 10 proses job runner dan 4 worker, sekitar 230 MiB masing-masing (total sekitar 2,4 GiB).
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    command: >-
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts mlflow:5000,localhost:15000,127.0.0.1:15000
+    ports:
+      - "127.0.0.1:15000:5000"    # UI MLflow, hanya dari komputer ini
+    volumes:
+      - mlflow_data:/mlflow
+
+  retrain:
+    build:
+      context: ..                   # butuh edge/model-ai/export_onnx.py
+      dockerfile: cloud/retrain/Dockerfile
+    image: smarttps-retrain:1
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: smarttps
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      RETRAIN_INTERVAL_HOURS: ${RETRAIN_INTERVAL_HOURS:-168}   # seminggu sekali
+      RETRAIN_DAYS: ${RETRAIN_DAYS:-30}
+      RETRAIN_MIN_SAMPLES: ${RETRAIN_MIN_SAMPLES:-1000}
+    depends_on: [mlflow, minio]
+
 volumes:
+  mlflow_data:
   grafana_data:
   emqx_data:
   pg_data:

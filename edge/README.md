@@ -45,7 +45,7 @@ smarttps/<node>/level   {"node": "N1", "seq": 123, "level": 2, "model_ver": "kme
 
 Level 0 Normal, 1 Sedang, 2 Tinggi. Pesan ini ikut *bridge* ke *cloud*, lalu Node-RED mengisi kolom `level` dan `model_ver` pada reading dengan `node` dan `seq` yang sama. Pesan tanpa suhu atau kelembapan (DHT22 gagal baca) tidak diberi level. Sesi MQTT model-ai persisten, jadi pesan yang masuk saat model-ai mati diproses setelah ia hidup lagi.
 
-`kmeans.onnx` dibuat dari model di `web/backend/monitor/ml_models` dengan `model-ai/export_onnx.py` (cara menjalankan ada di awal file). Cara menyusun masukan dari pesan (`["log", "mq135"]`, `["raw", "suhu"]`, dan seterusnya), peta cluster ke level, dan versi model disimpan di metadata ONNX, jadi `app.py` tidak perlu diubah bila fitur model berubah. Versinya sama dengan di Django (`kmeans-` + 8 karakter SHA-256 file model). Skrip itu juga memeriksa bahwa ONNX memilih cluster yang sama dengan scikit-learn.
+`kmeans.onnx` dibuat dari model di `web/backend/monitor/ml_models` dengan `model-ai/export_onnx.py` (cara menjalankan ada di awal file). Fungsi di file yang sama juga dipakai latih ulang di *cloud* (`cloud/retrain`). Cara menyusun masukan dari pesan (`["log", "mq135"]`, `["raw", "suhu"]`, dan seterusnya), peta cluster ke level, dan versi model disimpan di metadata ONNX, jadi `app.py` tidak perlu diubah bila fitur model berubah. Versinya sama dengan di Django (`kmeans-` + 8 karakter SHA-256 file model). Skrip itu juga memeriksa bahwa ONNX memilih cluster yang sama dengan scikit-learn.
 
 ## Penyimpanan lokal
 
