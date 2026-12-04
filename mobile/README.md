@@ -106,3 +106,12 @@ flutter test
 ```
 
 `test/widget_test.dart` menguji logika data contoh (login, daftar, laporan, password, SUS, rentang 7 hari, node, R0, akun, CSV, skenario, simulasi server mati). `test/pages_smoke_test.dart` membuka setiap halaman di layar 360×740 untuk menangkap teks yang terpotong. Pesan "google_fonts was unable to load font" saat tes itu wajar: tes berjalan tanpa internet.
+
+## Ikon, splash screen, dan huruf
+
+- Ikon dan splash dibuat dari `assets/icon/` (denah TPS dengan 4 node, N4 menyala, latar `#0A1424` seperti pita gelap web). Setelah gambar diganti, jalankan:
+  ```
+  dart run flutter_launcher_icons
+  dart run flutter_native_splash:create
+  ```
+- Huruf IBM Plex Sans dan Plex Mono (400–700) ada di `assets/fonts/` dengan lisensi `OFL.txt`. `google_fonts` memakai berkas ini lebih dulu, jadi aplikasi tidak perlu internet untuk huruf. Berat huruf lain yang belum dibawa tetap diunduh saat dibutuhkan.

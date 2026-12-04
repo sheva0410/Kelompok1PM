@@ -22,8 +22,16 @@ import 'package:smart_tps/theme/app_theme.dart';
 /// error tata letak (teks keluar layar, overflow).
 void main() {
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
+    // Muat huruf dari assets/fonts sekali di awal, supaya pemuatan huruf tidak
+    // berjalan di tengah tes (sisa callback setelah halaman ditutup).
+    for (final w in [FontWeight.w400, FontWeight.w500, FontWeight.w600, FontWeight.w700]) {
+      GoogleFonts.ibmPlexSans(fontWeight: w);
+      GoogleFonts.ibmPlexMono(fontWeight: w);
+    }
+    await GoogleFonts.pendingFonts();
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 

@@ -51,6 +51,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -62,6 +64,11 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Huruf IBM Plex (OFL, lihat assets/fonts/OFL.txt) dibawa di dalam aplikasi.
+  # google_fonts memakai berkas ini lebih dulu, jadi huruf tetap sama saat HP offline.
+  assets:
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -93,3 +100,25 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Ikon aplikasi: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#0A1424"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  remove_alpha_ios: true
+  min_sdk_android: 21
+
+# Splash screen: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#0A1424"
+  image: assets/icon/splash.png
+  android_12:
+    color: "#0A1424"
+    image: assets/icon/splash_android12.png
+    icon_background_color: "#0A1424"
+  android: true
+  ios: true
+  fullscreen: false
