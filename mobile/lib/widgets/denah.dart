@@ -10,11 +10,15 @@ import '../theme/app_colors.dart';
 /// Koordinat gambar memakai kotak 640 × 430 seperti viewBox SVG di web,
 /// lalu diskalakan ke lebar layar. 1 m = 20 satuan.
 class Denah extends StatefulWidget {
-  const Denah({super.key, required this.nodes, this.onNodeTap, this.selected});
+  const Denah({super.key, required this.nodes, this.onNodeTap, this.selected, this.onMove});
 
   final List<NodeStatus> nodes;
   final ValueChanged<NodeStatus>? onNodeTap;
   final String? selected;
+
+  /// Diisi = mode ubah posisi: penanda bisa digeser, posisi dibulatkan ke 0,5 m
+  /// dan dibatasi 0,5 m dari pagar (enableDrag di web). Label di bawah penanda berisi koordinat.
+  final void Function(String id, double x, double y)? onMove;
 
   @override
   State<Denah> createState() => _DenahState();
@@ -53,6 +57,30 @@ class _DenahState extends State<Denah> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  String? _dragging;
+
+  NodeStatus? _hit(Offset local, Size size) {
+    final p = local / (size.width / _DenahPainter.w);
+    NodeStatus? best;
+    var bestD = 36.0;
+    for (final n in widget.nodes) {
+      final d = (p - _DenahPainter.at(n)).distance;
+      if (d <= bestD) {
+        best = n;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  void _drag(Offset local, Size size) {
+    final id = _dragging;
+    if (id == null) return;
+    final p = local / (size.width / _DenahPainter.w);
+    double snap(double v, double lo, double hi) => (v.clamp(lo, hi) * 2).round() / 2;
+    widget.onMove!(id, snap((p.dx - 50) / 20, 0.5, 25.5), snap((p.dy - 50) / 20, 0.5, 14.5));
+  }
+
   void _tap(TapUpDetails d, Size size) {
     final s = size.width / _DenahPainter.w;
     final p = d.localPosition / s;
@@ -72,10 +100,14 @@ class _DenahState extends State<Denah> with SingleTickerProviderStateMixin {
       child: AspectRatio(
         aspectRatio: _DenahPainter.w / _DenahPainter.h,
         child: LayoutBuilder(builder: (context, box) {
+          final edit = widget.onMove != null;
           return GestureDetector(
-            onTapUp: widget.onNodeTap == null ? null : (d) => _tap(d, box.biggest),
+            onTapUp: widget.onNodeTap == null || edit ? null : (d) => _tap(d, box.biggest),
+            onPanStart: edit ? (d) => setState(() => _dragging = _hit(d.localPosition, box.biggest)?.id) : null,
+            onPanUpdate: edit ? (d) => _drag(d.localPosition, box.biggest) : null,
+            onPanEnd: edit ? (_) => setState(() => _dragging = null) : null,
             child: CustomPaint(
-              painter: _DenahPainter(nodes: widget.nodes, pal: pal, pulse: _pulse, selected: widget.selected),
+              painter: _DenahPainter(nodes: widget.nodes, pal: pal, pulse: _pulse, selected: _dragging ?? widget.selected, edit: edit),
               size: box.biggest,
             ),
           );
@@ -86,7 +118,7 @@ class _DenahState extends State<Denah> with SingleTickerProviderStateMixin {
 }
 
 class _DenahPainter extends CustomPainter {
-  _DenahPainter({required this.nodes, required this.pal, required this.pulse, this.selected}) : super(repaint: pulse);
+  _DenahPainter({required this.nodes, required this.pal, required this.pulse, this.selected, this.edit = false}) : super(repaint: pulse);
 
   static const w = 640.0, h = 430.0;
   static Offset at(NodeStatus n) => Offset(50 + n.x * 20, 50 + n.y * 20);
@@ -95,6 +127,7 @@ class _DenahPainter extends CustomPainter {
   final AppPalette pal;
   final Animation<double> pulse;
   final String? selected;
+  final bool edit;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -199,7 +232,8 @@ class _DenahPainter extends CustomPainter {
     canvas.drawCircle(c, 19, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = pal.sheet);
     _text(canvas, n.id, c + const Offset(0, 5.5), lc.on, bold: true, size: 15);
 
-    final tag = n.levelName;
+    String c1(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+    final tag = edit ? '${c1(n.x)} , ${c1(n.y)}' : n.levelName;
     final tp = _painter(tag, lc.on, 13, true);
     final tw = tp.width + 14;
     final r = RRect.fromRectAndRadius(Rect.fromCenter(center: c + const Offset(0, 36), width: tw, height: 22), const Radius.circular(3));
@@ -242,5 +276,5 @@ class _DenahPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DenahPainter old) => old.nodes != nodes || old.pal != pal || old.selected != selected;
+  bool shouldRepaint(_DenahPainter old) => old.nodes != nodes || old.pal != pal || old.selected != selected || old.edit != edit;
 }

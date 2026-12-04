@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/deck.dart';
+import 'register_page.dart';
 
 /// Halaman masuk, mengikuti web/frontend/index.html.
 class LoginPage extends StatefulWidget {
@@ -120,7 +121,12 @@ class _LoginPageState extends State<LoginPage> {
                       ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
                       : const Text('Masuk'),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterPage())),
+                  child: const Text('Belum punya akun? Daftar sebagai warga'),
+                ),
+                const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(

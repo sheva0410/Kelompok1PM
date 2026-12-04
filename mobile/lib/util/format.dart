@@ -16,3 +16,5 @@ String ago(DateTime t) {
   if (h < 24) return '$h jam lalu';
   return '${h ~/ 24} hari lalu';
 }
+
+String dayMonth(DateTime t) => DateFormat('d MMM', 'id_ID').format(t);

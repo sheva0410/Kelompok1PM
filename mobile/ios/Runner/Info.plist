@@ -8,6 +8,10 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>SMART-TPS</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera dipakai untuk memotret kondisi TPS saat mengirim laporan bau.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Galeri dipakai untuk memilih foto kondisi TPS saat mengirim laporan bau.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

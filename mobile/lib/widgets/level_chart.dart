@@ -50,9 +50,9 @@ class _LevelChartPainter extends CustomPainter {
       if (!compact) _label(canvas, levelNames[lv], Offset(plot.left - 8, y(lv)), alignRight: true);
     }
     if (!compact) {
-      for (var i = 0; i <= 4; i++) {
-        final t = DateTime.fromMillisecondsSinceEpoch((t0 + (t1 - t0) * i / 4).round());
-        _label(canvas, hhmm(t), Offset(x(t), plot.bottom + 12), center: true);
+      for (var i = 0; i <= 3; i++) {
+        final t = DateTime.fromMillisecondsSinceEpoch((t0 + (t1 - t0) * i / 3).round());
+        _label(canvas, t1 - t0 > 26 * 3600 * 1000 ? dayMonth(t) : hhmm(t), Offset(x(t), plot.bottom + 12), center: true);
       }
     }
     if (readings.isEmpty) return;

@@ -34,24 +34,35 @@ Akun contoh:
 
 ## Halaman
 
-| File | Isi | Status |
-|---|---|---|
-| `pages/login_page.dart` | Masuk, tombol akun contoh | Selesai |
-| `pages/dashboard_page.dart` | Pengelola/admin: status TPS, notifikasi terbaru, denah, kartu node, laporan terbaru. Warga: kondisi bau, denah, kartu node, laporan saya. Diperbarui tiap 60 detik, tarik ke bawah untuk memuat ulang | Selesai |
-| `pages/node_page.dart` | Tingkat bau, tren, suhu, kelembapan, grafik 1/6/24 jam, nilai 9 sensor | Dasar |
-| `pages/laporan_page.dart` | Daftar laporan, saring status (pengelola) | Dasar |
-| `pages/notifikasi_page.dart` | Riwayat notifikasi 24 jam | Selesai |
-| `pages/profil_page.dart` | Data akun, tema terang/gelap, keluar | Dasar |
+Fitur dan menu sama dengan web/frontend per peran:
 
-### Belum dibuat
+| Peran | Menu bawah |
+|---|---|
+| Warga | Beranda · Laporkan bau · Kuesioner |
+| Pengelola | Beranda · Laporan (jumlah laporan baru) · Notifikasi · Kuesioner |
+| Admin | Beranda · Laporan · Notifikasi · Kelola node · Kuesioner |
 
-- Formulir kirim laporan untuk warga (tombol **Laporkan bau** masih menampilkan pesan "belum dibuat").
-- Ubah status laporan oleh pengelola.
-- Halaman daftar akun warga.
-- Ganti password dan ubah email.
-- Grafik per sensor MQ dan grafik suhu/kelembapan di detail node.
+Profil dibuka dari lingkaran inisial di pojok kanan atas, seperti nama pengguna di navbar web.
 
-Fitur admin (kelola node, akun, R0) dan rekap kuesioner SUS cukup di web.
+| File | Isi (padanan di web) |
+|---|---|
+| `pages/login_page.dart` | Masuk, tombol akun contoh, tautan Daftar (`index.html`) |
+| `pages/register_page.dart` | Daftar akun warga (`register.html`) |
+| `pages/dashboard_page.dart` | Status TPS / kondisi bau, denah, kartu node, laporan terbaru, pemberitahuan (warga), panduan pengguna baru (`dashboard.html`) |
+| `pages/node_page.dart` | Pindah node, tingkat bau, tren, grafik tingkat bau / 9 sensor / suhu / kelembapan, rentang 1/6/24 jam atau tanggal (maks. 7 hari), histori. Warga: Laporkan bau. Pengelola/admin: Ekspor CSV. Admin: Hapus histori (`node.html`) |
+| `pages/lapor_page.dart` | Formulir laporan warga dengan foto, kotak "Laporan terkirim", daftar Laporan saya (`lapor.html`) |
+| `pages/laporan_page.dart` | Laporan warga: saring status, 5 per halaman, sensor saat itu, foto, tombol Proses / Selesai / Buka lagi (`laporan.html`) |
+| `pages/notifikasi_page.dart` | Ringkasan, saring jenis / 24 jam–7 hari / node, kanal dan status kirim, 10 per halaman (`notifikasi.html`) |
+| `pages/admin_page.dart` | Geser posisi node di denah, daftarkan node, data contoh (skenario, reset, simulasi server mati), node dan R0, akun (`admin.html`) |
+| `pages/sus_page.dart` | Isi kuesioner SUS. Admin: tab Rekap hasil (rata-rata, per partisipan, per pernyataan, Ekspor CSV, hapus jawaban) (`sus.html`) |
+| `pages/profil_page.dart` | Ganti password, email, tema, putar ulang panduan, keluar (`profil.html`) |
+| `pages/akun_pages.dart` | Halaman ganti password dan ubah email |
+
+Ekspor CSV memakai menu bagikan HP (simpan ke Files/Drive, kirim lewat WhatsApp, dan seterusnya), padanan tombol unduh di web.
+
+Yang tidak dibawa dari web: denah 3D (aplikasi memakai denah 2D) dan pita "koneksi internet terputus" (aplikasi menampilkan kotak error dengan tombol Coba lagi).
+
+Catatan data contoh: node, akun baru, laporan, R0, dan jawaban SUS hanya tersimpan di HP itu sendiri. Foto laporan disimpan sebagai path file di HP; setelah tersambung ke backend, foto diunggah ke server.
 
 ## Struktur
 
@@ -62,12 +73,15 @@ lib/
 ├── data/
 │   ├── api.dart         interface SmartTpsApi + variabel `api` (ganti di sini saat pindah ke backend)
 │   ├── mock_api.dart    data contoh, logika sama dengan web/frontend/js/mock-api.js
-│   └── models.dart      NodeStatus, TpsStatus, Reading, Report, AppNotification, ApiException
+│   └── models.dart      NodeStatus, TpsStatus, Reading, Report, AppNotification, ApiException, data SUS
 ├── theme/
 │   ├── app_colors.dart  warna dari web/frontend/css/style.css (terang & gelap)
 │   └── app_theme.dart   ThemeData dan huruf IBM Plex
-├── util/format.dart     format jam, angka, "x mnt lalu"
-├── widgets/             deck (pita gelap), denah 2D, grafik tingkat bau, pill, skeleton, error
+├── util/
+│   ├── format.dart      format jam, tanggal, angka, "x mnt lalu"
+│   └── series.dart      ringkas data panjang (24 jam, 7 hari) supaya grafik ringan
+├── widgets/             deck (pita gelap), denah 2D (bisa digeser untuk admin), grafik, pill, pager, panduan, tombol profil
+├── util/share.dart      bagikan berkas CSV
 └── pages/               satu file per halaman
 ```
 
@@ -90,3 +104,5 @@ Syarat dari backend: bisa diakses dari internet (bukan `localhost`), memakai HTT
 flutter analyze
 flutter test
 ```
+
+`test/widget_test.dart` menguji logika data contoh (login, daftar, laporan, password, SUS, rentang 7 hari, node, R0, akun, CSV, skenario, simulasi server mati). `test/pages_smoke_test.dart` membuka setiap halaman di layar 360×740 untuk menangkap teks yang terpotong. Pesan "google_fonts was unable to load font" saat tes itu wajar: tes berjalan tanpa internet.

@@ -12,8 +12,10 @@ import '../widgets/deck.dart';
 import '../widgets/denah.dart';
 import '../widgets/level.dart';
 import '../widgets/level_chart.dart';
+import '../widgets/profile_button.dart';
 import '../widgets/report_tile.dart';
 import '../widgets/states.dart';
+import '../widgets/tour.dart';
 import 'node_page.dart';
 
 /// Data yang dimuat sekaligus untuk dashboard.
@@ -31,9 +33,12 @@ class _DashData {
 /// Beranda, mengikuti web/frontend/dashboard.html.
 /// Pengelola dan admin melihat status TPS; warga melihat kondisi bau dan laporannya.
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.user, required this.openReports});
+  const DashboardPage({super.key, required this.user, required this.openReports, required this.openNotifs});
   final User user;
+
+  /// Warga: menu Laporkan bau. Pengelola/admin: menu Laporan warga.
   final VoidCallback openReports;
+  final VoidCallback openNotifs;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -52,12 +57,33 @@ class _DashboardPageState extends State<DashboardPage> {
     _load();
     // Tabel 5.5: data diperbarui otomatis tiap 60 detik
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+    reportsVersion.addListener(_load);
+    nodesVersion.addListener(_load);
+    tourRequest.addListener(_tour);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    reportsVersion.removeListener(_load);
+    nodesVersion.removeListener(_load);
+    tourRequest.removeListener(_tour);
     super.dispose();
+  }
+
+  bool _tourChecked = false;
+
+  void _tour() {
+    if (mounted) showTour(context, widget.user);
+  }
+
+  // Panduan pengguna baru: sekali per akun, setelah data pertama tampil (sama dengan web).
+  Future<void> _maybeTour() async {
+    if (_tourChecked) return;
+    _tourChecked = true;
+    if (await tourSeen(widget.user)) return;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    _tour();
   }
 
   Future<void> _load() async {
@@ -75,6 +101,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _data = _DashData(st, res[0] as List<AppNotification>, res[1] as List<Report>, res[2] as List<List<Reading>>, from, to);
         _error = null;
       });
+      _maybeTour();
     } catch (e) {
       if (handleAuthError(e) || !mounted) return;
       if (_data != null) {
@@ -99,13 +126,26 @@ class _DashboardPageState extends State<DashboardPage> {
         padding: EdgeInsets.zero,
         children: [
           Deck(
-            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 16, 16, 22),
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 12, 22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('TPS TERMINAL RAJABASA · 4 NODE', style: AppFonts.mono(size: 11, color: AppPalette.deckInk3).copyWith(letterSpacing: 1.2)),
-              const SizedBox(height: 6),
-              Text(_warga ? 'Halo, ${widget.user.username}' : 'Dashboard pemantauan', style: AppFonts.display(size: 30, color: Colors.white)),
-              const SizedBox(height: 4),
-              _UpdatedText(d?.status.updatedAt),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        'TPS TERMINAL RAJABASA · ${d?.status.nodes.length ?? 4} NODE · 9 SENSOR GAS',
+                        style: AppFonts.mono(size: 11, color: AppPalette.deckInk3).copyWith(letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(_warga ? 'Halo, ${widget.user.username}' : 'Dashboard pemantauan', style: AppFonts.display(size: 30, color: Colors.white)),
+                      const SizedBox(height: 4),
+                      _UpdatedText(d?.status.updatedAt),
+                    ]),
+                  ),
+                ),
+                const ProfileButton(onDeck: true),
+              ]),
               const SizedBox(height: 16),
               if (_error != null && d == null)
                 ErrorBox(dark: true, message: errorText(_error!), onRetry: () {
@@ -117,7 +157,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 const SizedBox(height: 12),
                 const Skeleton(height: 200, dark: true),
               ] else ...[
-                _warga ? _WargaHero(status: d.status, onReport: widget.openReports) : _StatusCard(status: d.status, notifs: d.notifs),
+                _warga ? _WargaHero(status: d.status, onReport: widget.openReports) : _StatusCard(status: d.status, notifs: d.notifs, onNotifs: widget.openNotifs),
                 const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -139,16 +179,28 @@ class _DashboardPageState extends State<DashboardPage> {
                 _NodeGrid(data: d, onTap: _openNode),
               const SizedBox(height: 12),
               if (d != null) ...[
-                _SectionTitle(_warga ? 'Laporan saya' : 'Laporan warga terbaru', _warga ? 'Status laporan yang Anda kirim' : '${d.reports.where((r) => r.status == ReportStatus.baru).length} laporan baru'),
+                _SectionTitle(_warga ? 'Laporan saya' : 'Laporan warga terbaru', _warga ? 'Status laporan yang Anda kirim' : '${d.reports.where((r) => r.status == ReportStatus.baru).length} baru'),
                 const SizedBox(height: 10),
                 Card(
-                  child: d.reports.isEmpty
-                      ? EmptyNote(_warga ? 'Anda belum pernah mengirim laporan.' : 'Belum ada laporan.')
-                      : Column(children: [
-                          for (final r in d.reports.take(_warga ? 3 : 4)) ReportTile(report: r),
-                          TextButton(onPressed: widget.openReports, child: const Text('Lihat semua laporan')),
-                        ]),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: [
+                    if (d.reports.isEmpty)
+                      EmptyNote(_warga ? 'Anda belum pernah mengirim laporan.' : 'Belum ada laporan.')
+                    else
+                      for (final r in d.reports.take(_warga ? 3 : 4)) ReportTile(report: r),
+                    TextButton(onPressed: widget.openReports, child: Text(_warga ? 'Lihat semua' : 'Buka semua laporan')),
+                  ]),
                 ),
+                if (_warga) ...[
+                  const SizedBox(height: 20),
+                  const _SectionTitle('Pemberitahuan', 'Peringatan bau tinggi dan alat yang terputus'),
+                  const SizedBox(height: 10),
+                  Card(
+                    child: d.notifs.isEmpty
+                        ? const EmptyNote('Belum ada pemberitahuan.')
+                        : Column(children: [for (final n in d.notifs.take(4)) _NotifRow(n)]),
+                  ),
+                ],
               ],
             ]),
           ),
@@ -198,9 +250,10 @@ class _SectionTitle extends StatelessWidget {
 /* ---------- pengelola & admin ---------- */
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.status, required this.notifs});
+  const _StatusCard({required this.status, required this.notifs, required this.onNotifs});
   final TpsStatus status;
   final List<AppNotification> notifs;
+  final VoidCallback onNotifs;
 
   String get _headline {
     final st = status;
@@ -248,6 +301,17 @@ class _StatusCard extends StatelessWidget {
               const SizedBox(height: 8),
               _AlertRow(n),
             ],
+            const SizedBox(height: 10),
+            Row(children: [
+              const Expanded(
+                child: Text('Status TPS = node aktif dengan tingkat bau tertinggi', style: TextStyle(color: AppPalette.deckInk3, fontSize: 12)),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: onNotifs,
+                child: const Text('Semua notifikasi'),
+              ),
+            ]),
           ]),
         ),
       ]),
@@ -302,6 +366,32 @@ class _AlertRow extends StatelessWidget {
         Text(hhmm(n.t), style: AppFonts.mono(size: 12, color: AppPalette.deckInk2)),
         const SizedBox(width: 10),
         Expanded(child: Text(n.pesan, style: const TextStyle(color: AppPalette.deckInk, fontSize: 13.5))),
+      ]),
+    );
+  }
+}
+
+/// Satu pemberitahuan di Beranda warga.
+class _NotifRow extends StatelessWidget {
+  const _NotifRow(this.n);
+  final AppNotification n;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: pal.rule2))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 5), child: LevelDot(colors: pal.level(n.level, active: n.level != null), size: 8)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(n.pesan, style: TextStyle(color: pal.ink)),
+            const SizedBox(height: 2),
+            Text(hhmm(n.t), style: AppFonts.mono(size: 12, color: pal.ink3)),
+          ]),
+        ),
       ]),
     );
   }
