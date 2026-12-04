@@ -1,5 +1,5 @@
 # Edge SMART-TPS (Pi): Mosquitto lokal dengan bridge TLS ke EMQX di cloud, model-ai (K-Means ONNX),
-# dan penyimpanan lokal (Node-RED + PostgreSQL).
+# penyimpanan lokal (Node-RED + PostgreSQL), dan serial-bridge untuk ESP32 lewat USB.
 # Jalankan dari Ubuntu (WSL) atau Pi: docker compose up -d
 name: smarttps-edge
 
@@ -17,7 +17,9 @@ services:
       /etc/smarttps/mosquitto.conf > /mosquitto/config/mosquitto.conf
       && exec mosquitto -c /mosquitto/config/mosquitto.conf"
     ports:
-      - "127.0.0.1:21883:1883"   # ESP32/simulator; 1883 di Windows sudah dipakai Mosquitto lain
+      # terbuka ke LAN supaya ESP32 bisa mengirim. Di laptop 21883 (1883 dipakai Mosquitto Windows);
+      # di Pi isi MQTT_PORT=1883 di .env
+      - "${MQTT_PORT:-21883}:1883"
     volumes:
       # di luar /mosquitto, karena entrypoint image melakukan chown pada /mosquitto
       - ./mosquitto/mosquitto.conf:/etc/smarttps/mosquitto.conf:ro
@@ -30,6 +32,20 @@ services:
     build: ./model-ai
     image: smarttps-model-ai:1
     restart: unless-stopped
+    depends_on: [mosquitto]
+
+  serial-bridge:
+    build: ./serial-bridge
+    image: smarttps-serial-bridge:1
+    restart: unless-stopped
+    # ESP32 lewat kabel USB: /dev/ttyUSB* (chip CP210x/CH340) atau /dev/ttyACM* (USB bawaan ESP32).
+    # /dev dipasang utuh dan izin diberi per jenis perangkat (188 = ttyUSB, 166 = ttyACM),
+    # supaya ESP32 yang dicolok setelah container jalan tetap terbaca tanpa privileged.
+    volumes:
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 188:* rmw"
+      - "c 166:* rmw"
     depends_on: [mosquitto]
 
   postgres:
