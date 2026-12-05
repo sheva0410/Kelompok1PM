@@ -9,28 +9,25 @@
 #include <DHT.h>
 
 // ---------- Pengaturan (isi sebelum upload) ----------
-const char* WIFI_SSID   = "RexJeruk";                 // WiFi 2,4 GHz
-const char* WIFI_PASS   = "Spam#happiness123";
+const char* WIFI_SSID   = "SMART-TPS";                 // WiFi 2,4 GHz
+const char* WIFI_PASS   = ".........";
 
-const bool  PAKAI_CLOUDFLARE = true;    // web masih membaca dari Worker; data dikirim langsung lewat HTTPS
+const bool  PAKAI_CLOUDFLARE = false;    // web masih membaca dari Worker; data dikirim langsung lewat HTTPS
 const char* CF_URL      = "https://smart-tps.smarttpsv2.workers.dev/api/ingest";
-const char* CF_KUNCI    = "ca3e67b1c4be0af246bf78be2ae58f3757beba5e9cd346db";   // sama dengan INGEST_KEY di Cloudflare
+const char* CF_KUNCI    = "...................................................";   // sama dengan INGEST_KEY di Cloudflare
 const char* NODE_ID  = "N1";               // sudah terdaftar di Kelola node
 
-// MQTT ke backend Naufal. Sementara Raspberry Pi diganti laptop: ESP32 kirim ke Mosquitto yang jalan di Docker
-// di laptop (edge/docker-compose.yml, port 21883 di laptop, tanpa akun, tanpa TLS). Mosquitto meneruskan ke EMQX di
-// laptop yang sama. Setelah Pi ada, ganti MQTT_HOST ke IP Pi dan MQTT_PORT ke 1883.
-// Untuk broker TLS lain (mis. EMQX di Azure, port 8883) isi MQTT_TLS = true dan akunnya.
+
 const bool  PAKAI_MQTT = true;
-const char* MQTT_HOST  = "192.168.1.8";    // IP WiFi laptop (cek dengan ipconfig bila berubah)
-const int   MQTT_PORT  = 21883;
+const char* MQTT_HOST  = "0.0.0.0";    // IP WiFi laptop (cek dengan ipconfig bila berubah)
+const int   MQTT_PORT  = 1883;
 const bool  MQTT_TLS   = false;
 const char* MQTT_USER  = "";               // kosongkan bila broker belum memakai akun
 const char* MQTT_PASS  = "";
 
-const bool  PAKAI_SHEET = true;
-const char* SHEET_URL   = "https://script.google.com/macros/s/AKfycbyVaPCgl09Kffv_OwSHK2vn0D99h7qtcLdihjnOODBau14W-g8Vr6KGlCHRD8KUcO3Y7A/exec";
-const char* SHEET_KUNCI = "TRIsolidMaybe";
+const bool  PAKAI_SHEET = false;
+const char* SHEET_URL   = "https://script.google.com/macros/s/................................../exec";
+const char* SHEET_KUNCI = ".............";
 
 const unsigned long JEDA_KIRIM_MS = 60UL * 1000UL;   // 60 detik, sesuai dokumen payload (issue #5)
 
