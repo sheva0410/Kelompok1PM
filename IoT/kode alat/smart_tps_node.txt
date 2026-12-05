@@ -1,0 +1,572 @@
+#include <Preferences.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <Wire.h>
+#include <Adafruit_ADS1X15.h>
+#include <MQTT.h>
+#include <time.h>
+#include <DHT.h>
+
+// ---------- Pengaturan (isi sebelum upload) ----------
+const char* WIFI_SSID   = "SMART-TPS";                 // WiFi 2,4 GHz
+const char* WIFI_PASS   = ".........";
+
+const bool  PAKAI_CLOUDFLARE = false;    // web masih membaca dari Worker; data dikirim langsung lewat HTTPS
+const char* CF_URL      = "https://smart-tps.smarttpsv2.workers.dev/api/ingest";
+const char* CF_KUNCI    = "...................................................";   // sama dengan INGEST_KEY di Cloudflare
+const char* NODE_ID  = "N1";               // sudah terdaftar di Kelola node
+
+
+const bool  PAKAI_MQTT = true;
+const char* MQTT_HOST  = "0.0.0.0";    // IP WiFi laptop (cek dengan ipconfig bila berubah)
+const int   MQTT_PORT  = 1883;
+const bool  MQTT_TLS   = false;
+const char* MQTT_USER  = "";               // kosongkan bila broker belum memakai akun
+const char* MQTT_PASS  = "";
+
+const bool  PAKAI_SHEET = false;
+const char* SHEET_URL   = "https://script.google.com/macros/s/................................../exec";
+const char* SHEET_KUNCI = ".............";
+
+const unsigned long JEDA_KIRIM_MS = 60UL * 1000UL;   // 60 detik, sesuai dokumen payload (issue #5)
+
+// ---------- Pin ----------
+#define DHTPIN      32
+#define DHT_VCC_PIN 33
+#define DHTTYPE     DHT22
+DHT dht(DHTPIN, DHTTYPE);
+
+const int S_PIN[4] = {25, 26, 27, 14};   // S0..S3 mux
+const int SIG_PIN  = 34;                 // hanya dipakai bila PAKAI_ADS1115 = false
+const int SDA_PIN  = 21;
+const int SCL_PIN  = 22;
+
+// ---------- ADC ----------
+const bool    PAKAI_ADS1115  = true;
+const uint8_t ADS_ALAMAT     = 0x48;
+const int     ADS_KANAL      = 0;
+const float   ADS_MV_PER_LSB = 0.125f;   // GAIN_ONE
+Adafruit_ADS1115 ads;
+bool adsSiap = false;
+
+// ---------- Rangkaian ----------
+const int   N_SENSOR = 9;
+const int   KANAL[N_SENSOR] = {9, 1, 2, 3, 4, 5, 6, 7, 8};   // channel mux tiap sensor
+const float VCC_SENSOR = 5.0;
+const float R_ATAS_K   = 11.0;           // pembagi tegangan: 10k + 1k
+const float R_BAWAH_K  = 20.0;
+const float RASIO_DIV  = R_BAWAH_K / (R_ATAS_K + R_BAWAH_K);
+
+// AO di bawah batas ini dianggap tidak terbaca
+const float AO_MIN_V = PAKAI_ADS1115 ? 0.02f : 0.30f;
+
+const bool PAKAI_UJI_MUX = false;
+const int  CH_UJI_5V  = 14;
+const int  CH_UJI_GND = 15;
+
+// nama, RL modul (kOhm), pembagi R0 (1.0: R0 = Rs udara bersih hasil ukur)
+struct Sensor { const char* nama; float rlK; float pembagiR0; };
+Sensor sensor[N_SENSOR] = {
+  {"MQ-2",   10.0, 1.0},
+  {"MQ-3",   10.0, 1.0},
+  {"MQ-4",   10.0, 1.0},
+  {"MQ-5",   10.0, 1.0},
+  {"MQ-6",   10.0, 1.0},
+  {"MQ-8",   10.0, 1.0},
+  {"MQ-9",   10.0, 1.0},
+  {"MQ-135", 10.0, 1.0},
+  {"MQ-136", 10.0, 1.0},
+};
+
+// ---------- Kalibrasi ----------
+const unsigned long PEMANASAN_MS   = 10UL * 60UL * 1000UL;
+const int           SAMPEL_KAL     = 120;
+const int           JEDA_SAMPEL_MS = 500;
+const float         BATAS_STABIL   = 0.10;
+
+Preferences prefs;
+float r0[N_SENSOR];
+unsigned long tCetak = 0;
+
+// ---------- Status ----------
+bool          kirimAktif  = true;
+bool          kirimSegera = false;
+String        labelTes    = "udara";
+unsigned long tKirim      = 0;
+unsigned long nomorBoot   = 0;
+unsigned long cfOk = 0, cfGagal = 0;
+unsigned long mqttOk = 0, mqttGagal = 0;
+unsigned long seqKirim = 0;              // nomor urut pesan; tidak kembali ke 0 saat restart (disimpan di memori)
+unsigned long seqBatas = 0;              // semua seq yang dipakai sejak boot ini lebih kecil dari ini
+const unsigned long SEQ_BLOK = 10;       // batas seq dimajukan dan disimpan tiap 10 pesan
+unsigned long tMqtt = 0;
+unsigned long jedaMqtt = 5000;           // jeda sambung ulang MQTT; naik bertahap bila broker tidak terjangkau
+String topikData, topikStatus;
+WiFiClientSecure mqttNet;               // dipakai bila MQTT_TLS = true
+WiFiClient mqttPlain;                    // dipakai bila MQTT_TLS = false
+MQTTClient mqtt(768);
+unsigned long sheetOk = 0, sheetGagal = 0;
+
+String        baris;
+unsigned long tChar = 0;
+
+// ---------- ADC ----------
+bool mulaiADS() {
+  Wire.begin(SDA_PIN, SCL_PIN);
+  Wire.setClock(400000);
+  if (!ads.begin(ADS_ALAMAT, &Wire)) return false;
+  ads.setGain(GAIN_ONE);
+  ads.setDataRate(RATE_ADS1115_250SPS);
+  return true;
+}
+
+// Tegangan di titik tengah pembagi (mV), dirata-rata
+float bacaMv(int ch) {
+  for (int i = 0; i < 4; i++) digitalWrite(S_PIN[i], (ch >> i) & 1);
+  delayMicroseconds(500);
+  if (PAKAI_ADS1115) {
+    for (int i = 0; i < 2; i++) ads.readADC_SingleEnded(ADS_KANAL);
+    float total = 0;
+    for (int i = 0; i < 4; i++) {
+      int16_t r = ads.readADC_SingleEnded(ADS_KANAL);
+      total += (r < 0) ? 0 : r;
+    }
+    return (total / 4.0f) * ADS_MV_PER_LSB;
+  }
+  for (int i = 0; i < 3; i++) analogReadMilliVolts(SIG_PIN);
+  long total = 0;
+  for (int i = 0; i < 8; i++) total += analogReadMilliVolts(SIG_PIN);
+  return total / 8.0f;
+}
+
+// Rs (kOhm); NAN bila AO di luar batas baca
+float hitungRs(int ch, float* vAO) {
+  float v = bacaMv(KANAL[ch]) / 1000.0f / RASIO_DIV;
+  if (vAO) *vAO = v;
+  if (v < AO_MIN_V || v > VCC_SENSOR - 0.05f) return NAN;
+  return sensor[ch].rlK * (VCC_SENSOR - v) / v;
+}
+
+void cekADS() {
+  Wire.begin(SDA_PIN, SCL_PIN);
+  Serial.println("Cek I2C 0x48 sampai 0x4B:");
+  bool ada = false;
+  for (uint8_t a = 0x48; a <= 0x4B; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf("  ditemukan di 0x%02X%s\n", a, a == ADS_ALAMAT ? "" : " (beda dari ADS_ALAMAT)");
+      ada = true;
+    }
+  }
+  if (!ada) Serial.println("  tidak ada perangkat. Cek SDA, SCL, VDD 3V3, GND, ADDR ke GND.");
+  if (!PAKAI_ADS1115) { Serial.println("  PAKAI_ADS1115 = false."); return; }
+  if (!adsSiap) adsSiap = mulaiADS();
+  if (!adsSiap) { Serial.println("  ADS1115 belum bisa dimulai."); return; }
+  int16_t r = ads.readADC_SingleEnded(ADS_KANAL);
+  Serial.printf("  A0: %d = %.1f mV\n", r, r * ADS_MV_PER_LSB);
+}
+
+bool cekMux(bool cetak) {
+  if (!PAKAI_UJI_MUX) {
+    if (cetak) Serial.println("Uji mux dilewati (PAKAI_UJI_MUX = false).");
+    return true;
+  }
+  int ref = (int)(VCC_SENSOR * 1000.0f * RASIO_DIV);
+  int lo = (int)(ref * 0.8f), hi = (int)(ref * 1.2f);
+  float a = bacaMv(CH_UJI_GND), b = bacaMv(CH_UJI_5V);
+  float b2 = bacaMv(CH_UJI_5V), a2 = bacaMv(CH_UJI_GND);
+  bool ok = a < 150 && a2 < 150 && b > lo && b < hi && b2 > lo && b2 < hi;
+  if (cetak) {
+    Serial.printf("Uji mux: C15=%.0f, C14=%.0f, C14=%.0f, C15=%.0f mV -> %s\n", a, b, b2, a2, ok ? "OK" : "GAGAL");
+  }
+  return ok;
+}
+
+// ---------- R0 tersimpan ----------
+void muatR0() {
+  prefs.begin("mq", false);
+  char key[8];
+  for (int ch = 0; ch < N_SENSOR; ch++) {
+    snprintf(key, sizeof(key), "r0_%d", ch);
+    r0[ch] = prefs.getFloat(key, 0.0f);
+  }
+  prefs.end();
+}
+
+void simpanR0(int ch, float nilai) {
+  prefs.begin("mq", false);
+  char key[8];
+  snprintf(key, sizeof(key), "r0_%d", ch);
+  prefs.putFloat(key, nilai);
+  prefs.end();
+  r0[ch] = nilai;
+}
+
+void hapusR0() {
+  prefs.begin("mq", false);
+  prefs.clear();
+  prefs.end();
+  for (int ch = 0; ch < N_SENSOR; ch++) r0[ch] = 0;
+  Serial.println("Semua R0 dihapus.");
+}
+
+void kalibrasi() {
+  if (!cekMux(true)) {
+    Serial.println("Kalibrasi dibatalkan: mux bermasalah (kirim 'C' untuk lanjut).");
+    return;
+  }
+  double jumlah[N_SENSOR] = {0}, mn[N_SENSOR], mx[N_SENSOR];
+  int valid[N_SENSOR] = {0};
+  for (int ch = 0; ch < N_SENSOR; ch++) { mn[ch] = 1e9; mx[ch] = 0; }
+
+  Serial.println("\n=== KALIBRASI (60 detik), sensor harus di udara bersih ===");
+  for (int k = 0; k < SAMPEL_KAL; k++) {
+    for (int ch = 0; ch < N_SENSOR; ch++) {
+      float rs = hitungRs(ch, nullptr);
+      if (isnan(rs)) continue;
+      jumlah[ch] += rs; valid[ch]++;
+      if (rs < mn[ch]) mn[ch] = rs;
+      if (rs > mx[ch]) mx[ch] = rs;
+    }
+    if (k % 20 == 0) Serial.printf("  %d%%\n", k * 100 / SAMPEL_KAL);
+    delay(JEDA_SAMPEL_MS);
+    if (PAKAI_MQTT) mqtt.loop();   // jaga koneksi MQTT tetap hidup selama kalibrasi
+  }
+
+  for (int ch = 0; ch < N_SENSOR; ch++) {
+    if (valid[ch] < SAMPEL_KAL / 2) {
+      Serial.printf("C%d %-7s GAGAL: AO di luar batas baca (< %.2f V atau terlalu besar)\n", KANAL[ch], sensor[ch].nama, AO_MIN_V);
+      continue;
+    }
+    float rsRata  = jumlah[ch] / valid[ch];
+    float nilaiR0 = rsRata / sensor[ch].pembagiR0;
+    float goyang  = (mx[ch] - mn[ch]) / rsRata;
+    simpanR0(ch, nilaiR0);
+    Serial.printf("C%d %-7s Rs=%.2f k  R0=%.2f k  goyang=%.1f%%  %s\n", KANAL[ch], sensor[ch].nama,
+                  rsRata, nilaiR0, goyang * 100, goyang > BATAS_STABIL ? "(TIDAK STABIL, ulangi setelah lebih panas)" : "(tersimpan)");
+  }
+  Serial.println("=== SELESAI ===\n");
+}
+
+// ---------- Jaringan ----------
+void sambungWiFi(unsigned long batasMs) {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  unsigned long mulai = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - mulai < batasMs) delay(250);
+}
+
+bool wifiSiap(const char* tag) {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  Serial.printf("%s: WiFi belum tersambung, menyambung ulang.\n", tag);
+  WiFi.disconnect();
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  return false;
+}
+
+String bersihkanLabel(String s) {
+  s.trim();
+  String o = "";
+  for (unsigned int i = 0; i < s.length(); i++) {
+    char c = s[i];
+    o += (isalnum((unsigned char)c) || c == '-' || c == '_' || c == '.') ? c : '_';
+  }
+  return o.length() ? o : String("udara");
+}
+
+String waktuIso() {
+  time_t now = time(nullptr);
+  if (now < 1700000000) return "";       // NTP belum sinkron: server memakai jam terimanya
+  struct tm tmv;
+  gmtime_r(&now, &tmv);
+  char b[24];
+  strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &tmv);
+  return String(b);
+}
+
+// v = AO (V), rs = Rs (kOhm) atau NAN. Dipakai bersama oleh HTTPS dan MQTT.
+String susunJson(float t, float h, const float* v, const float* rs, unsigned long seq) {
+  String j = "{\"node\":\""; j += NODE_ID;
+  j += "\",\"boot\":";  j += String(nomorBoot);
+  j += ",\"seq\":";     j += String(seq);
+  j += ",\"detik\":";   j += String(millis() / 1000UL);
+  String ts = waktuIso();
+  if (ts.length()) { j += ",\"ts\":\""; j += ts; j += "\""; }
+  j += ",\"rssi\":";    j += String((int)WiFi.RSSI());
+  j += ",\"label\":\""; j += labelTes; j += "\"";
+  j += ",\"t\":"; j += isnan(t) ? String("null") : String(t, 1);
+  j += ",\"h\":"; j += isnan(h) ? String("null") : String(h, 1);
+  j += ",\"v\":[";
+  for (int i = 0; i < N_SENSOR; i++) { if (i) j += ","; j += String(v[i], 3); }
+  j += "],\"rs\":[";
+  for (int i = 0; i < N_SENSOR; i++) { if (i) j += ","; j += isnan(rs[i]) ? String("null") : String(rs[i], 2); }
+  j += "]}";
+  return j;
+}
+
+void simpanSeqBatas() {
+  prefs.begin("sesi", false);
+  prefs.putULong("seq", seqBatas);
+  prefs.end();
+}
+
+bool r0Lengkap() {
+  for (int i = 0; i < N_SENSOR; i++) if (r0[i] <= 0) return false;
+  return true;
+}
+
+// Pesan MQTT sesuai dokumentasi/Format_Payload_MQTT_SMART-TPS.txt (issue #5).
+// Urutan sensor: mq2, mq3, mq4, mq5, mq6, mq8, mq9, mq135, mq136 (sama dengan array sensor[]).
+// Sensor gagal baca menjadi null (server menolak pesan dan mencatatnya). DHT22 gagal baca menjadi null.
+String susunJsonBackend(float t, float h, const float* rs, unsigned long seq) {
+  static const char* const KUNCI_MQ[N_SENSOR] = {"mq2", "mq3", "mq4", "mq5", "mq6", "mq8", "mq9", "mq135", "mq136"};
+  String j = "{\"node\":\""; j += NODE_ID;
+  j += "\",\"seq\":"; j += String(seq);
+  String ts = waktuIso();
+  j += ",\"ts\":"; j += ts.length() ? String("\"") + ts + "\"" : String("null");
+  j += ",\"rsr0\":{";
+  for (int i = 0; i < N_SENSOR; i++) {
+    float rasio = (isnan(rs[i]) || r0[i] <= 0) ? NAN : rs[i] / r0[i];
+    if (i) j += ",";
+    j += "\""; j += KUNCI_MQ[i]; j += "\":";
+    j += isnan(rasio) ? String("null") : String(rasio, 3);
+  }
+  j += "},\"suhu\":";       j += isnan(t) ? String("null") : String(t, 1);
+  j += ",\"kelembapan\":";  j += isnan(h) ? String("null") : String(h, 1);
+  j += "}";
+  return j;
+}
+
+bool kirimKeCloudflare(const String& j) {
+  if (!wifiSiap("CLOUDFLARE")) return false;
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (!http.begin(client, CF_URL)) { Serial.println("CLOUDFLARE: gagal memulai koneksi."); return false; }
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("x-api-key", CF_KUNCI);
+  int kode = http.POST(j);
+  http.end();
+
+  if (kode == 200) { Serial.println("CLOUDFLARE: OK"); return true; }
+  if (kode == 401)      Serial.println("CLOUDFLARE: kunci ditolak, CF_KUNCI beda dari INGEST_KEY.");
+  else if (kode == 404) Serial.printf("CLOUDFLARE: node %s belum terdaftar di Kelola node.\n", NODE_ID);
+  else if (kode == 400) Serial.println("CLOUDFLARE: data ditolak server (format atau nilai tidak valid).");
+  else                  Serial.printf("CLOUDFLARE: gagal (kode %d). Cek CF_URL dan internet.\n", kode);
+  return false;
+}
+
+// Sambung ulang tiap 5 detik. Percobaan sambung menahan loop sebentar, pembacaan sensor tetap jalan di antaranya.
+void mqttJaga() {
+  if (!PAKAI_MQTT || WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
+  if (millis() - tMqtt < jedaMqtt) return;
+  tMqtt = millis();
+  String id = String("smarttps-") + NODE_ID;
+  if (MQTT_USER[0] ? mqtt.connect(id.c_str(), MQTT_USER, MQTT_PASS) : mqtt.connect(id.c_str())) {
+    mqtt.publish(topikStatus, "online", true, 1);
+    jedaMqtt = 5000;
+    Serial.printf("MQTT: tersambung ke %s\n", MQTT_HOST);
+  } else {
+    Serial.printf("MQTT: gagal tersambung (kode %d), coba lagi %lu detik. Laptop menyala dan Mosquitto jalan?\n", (int)mqtt.lastError(), jedaMqtt / 1000UL);
+    jedaMqtt = (jedaMqtt * 2 > 60000UL) ? 60000UL : jedaMqtt * 2;
+  }
+}
+
+bool kirimKeMqtt(const String& j) {
+  if (!mqtt.connected()) { Serial.println("MQTT: belum tersambung ke broker, pesan dilewati."); return false; }
+  if (mqtt.publish(topikData, j, false, 1)) { Serial.println("MQTT: OK"); return true; }
+  Serial.printf("MQTT: gagal publish (kode %d)\n", (int)mqtt.lastError());
+  return false;
+}
+
+bool kirimKeSheet(float t, float h, const float* v, const float* rs) {
+  if (!wifiSiap("SHEETS")) return false;
+
+  String url = String(SHEET_URL);
+  url += "?key=";   url += SHEET_KUNCI;
+  url += "&boot=";  url += String(nomorBoot);
+  url += "&detik="; url += String(millis() / 1000UL);
+  url += "&label="; url += labelTes;
+  url += "&t=";     if (!isnan(t)) url += String(t, 1);
+  url += "&h=";     if (!isnan(h)) url += String(h, 1);
+  url += "&v=";
+  for (int i = 0; i < N_SENSOR; i++) { if (i) url += ","; url += String(v[i], 3); }
+  url += "&rs=";
+  for (int i = 0; i < N_SENSOR; i++) { if (i) url += ","; if (!isnan(rs[i])) url += String(rs[i], 2); }
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+  http.setTimeout(10000);
+  if (!http.begin(client, url)) { Serial.println("SHEETS: gagal memulai koneksi."); return false; }
+  int kode = http.GET();
+  String balasan = (kode > 0) ? http.getString() : String("");
+  http.end();
+
+  if (kode == 200 && balasan.startsWith("ok"))      { Serial.println("SHEETS: OK"); return true; }
+  if (kode == 200 && balasan.startsWith("ditolak")) { Serial.println("SHEETS: kunci ditolak, SHEET_KUNCI beda dari Apps Script."); return false; }
+  Serial.printf("SHEETS: gagal (kode %d). Cek SHEET_URL dan akses deployment.\n", kode);
+  return false;
+}
+
+void statusKirim() {
+  bool online = WiFi.status() == WL_CONNECTED;
+  Serial.printf("Kirim %s | WiFi %s %s | node %s | label %s | jeda %lu s\n",
+                kirimAktif ? "AKTIF" : "MATI", online ? "tersambung" : "PUTUS",
+                online ? WiFi.localIP().toString().c_str() : "", NODE_ID, labelTes.c_str(), JEDA_KIRIM_MS / 1000UL);
+  Serial.printf("  Cloudflare %s: ok %lu, gagal %lu | MQTT %s%s: ok %lu, gagal %lu | Sheets %s: ok %lu, gagal %lu\n",
+                PAKAI_CLOUDFLARE ? "pakai" : "mati", cfOk, cfGagal,
+                PAKAI_MQTT ? "pakai" : "mati", PAKAI_MQTT ? (mqtt.connected() ? " (tersambung)" : " (PUTUS)") : "", mqttOk, mqttGagal,
+                PAKAI_SHEET ? "pakai" : "mati", sheetOk, sheetGagal);
+  Serial.printf("  NTP: %s | seq berikutnya: %lu | RSSI: %d dBm\n",
+                waktuIso().length() ? "sinkron" : "belum sinkron", seqKirim, (int)WiFi.RSSI());
+}
+
+// ---------- Perintah Serial ----------
+void proses(String s) {
+  s.trim();
+  if (s.length() == 0) return;
+
+  if (s.startsWith("m ")) {
+    labelTes = bersihkanLabel(s.substring(2));
+    kirimSegera = true;
+    Serial.printf("Label tes: %s\n", labelTes.c_str());
+    return;
+  }
+  if (s.length() != 1) { Serial.println("Perintah tidak dikenal. Pilihan: c C i t x l s, atau 'm nama_tes'"); return; }
+
+  switch (s[0]) {
+    case 'c':
+      if (millis() < PEMANASAN_MS) Serial.printf("Pemanasan belum cukup, tunggu %lu detik lagi (atau 'C' untuk paksa).\n", (PEMANASAN_MS - millis()) / 1000UL);
+      else kalibrasi();
+      break;
+    case 'C': kalibrasi(); break;
+    case 'i': cekADS(); break;
+    case 't': cekMux(true); break;
+    case 'x': hapusR0(); break;
+    case 'l':
+      kirimAktif = !kirimAktif;
+      Serial.printf("Pengiriman %s.\n", kirimAktif ? "DINYALAKAN" : "DIMATIKAN");
+      break;
+    case 's': statusKirim(); break;
+    case 'm':
+      labelTes = "udara";
+      kirimSegera = true;
+      Serial.println("Label tes: udara");
+      break;
+    default: Serial.println("Perintah tidak dikenal. Pilihan: c C i t x l s m");
+  }
+}
+
+void bacaSerial() {
+  while (Serial.available()) {
+    char ch = Serial.read();
+    tChar = millis();
+    if (ch == '\n' || ch == '\r') { proses(baris); baris = ""; }
+    else if (baris.length() < 60) baris += ch;
+  }
+  if (baris.length() > 0 && millis() - tChar > 400) { proses(baris); baris = ""; }
+}
+
+// ---------- Utama ----------
+void setup() {
+  Serial.begin(115200);
+  for (int i = 0; i < 4; i++) pinMode(S_PIN[i], OUTPUT);
+
+  if (PAKAI_ADS1115) {
+    adsSiap = mulaiADS();
+    if (adsSiap) Serial.printf("ADC: ADS1115 terdeteksi di 0x%02X\n", ADS_ALAMAT);
+    else Serial.println("ADC: ADS1115 TIDAK terdeteksi. Cek kabel, kirim 'i'. Data tidak dikirim.");
+  } else {
+    analogSetPinAttenuation(SIG_PIN, ADC_11db);
+    Serial.println("ADC: bawaan ESP32 (GPIO34), AO di bawah sekitar 0,22 V tidak terbaca.");
+  }
+
+  pinMode(DHT_VCC_PIN, OUTPUT);
+  digitalWrite(DHT_VCC_PIN, HIGH);
+  delay(2000);
+  dht.begin();
+  muatR0();
+
+  prefs.begin("sesi", false);
+  nomorBoot = prefs.getULong("boot", 0) + 1;
+  prefs.putULong("boot", nomorBoot);
+  // Backend membuang pesan dengan (node, seq) yang sudah ada, jadi seq tidak boleh kembali ke 0 setelah restart.
+  // Yang tersimpan adalah batas atas seq dari sesi sebelumnya; mulai dari situ.
+  seqKirim = prefs.getULong("seq", 0);
+  seqBatas = seqKirim + SEQ_BLOK;
+  prefs.putULong("seq", seqBatas);
+  prefs.end();
+
+  Serial.printf("\nSmart TPS siap (boot #%lu). Pemanasan disarankan %lu menit sebelum kalibrasi.\n", nomorBoot, PEMANASAN_MS / 60000UL);
+  cekMux(true);
+  Serial.printf("Menyambung WiFi \"%s\" ...\n", WIFI_SSID);
+  sambungWiFi(15000);
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  if (PAKAI_MQTT) {
+    topikData   = String("smarttps/") + NODE_ID + "/data";
+    topikStatus = String("smarttps/") + NODE_ID + "/status";
+    if (MQTT_TLS) { mqttNet.setInsecure(); mqtt.begin(MQTT_HOST, MQTT_PORT, mqttNet); }
+    else mqtt.begin(MQTT_HOST, MQTT_PORT, mqttPlain);
+    mqtt.setWill(topikStatus.c_str(), "offline", true, 1);
+    mqtt.setOptions(60, true, 5000);   // keepalive 60 dtk (bawaan 10 dtk terlalu pendek), clean session, timeout 5 dtk
+    mqttJaga();
+  }
+  statusKirim();
+}
+
+void loop() {
+  bacaSerial();
+  if (PAKAI_MQTT) { mqtt.loop(); mqttJaga(); }
+  if (millis() - tCetak < 2000) return;
+  tCetak = millis();
+
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  Serial.println("---");
+  if (isnan(t) || isnan(h)) Serial.println("DHT22: gagal membaca (cek DATA GPIO32, VCC GPIO33)");
+  else Serial.printf("Suhu %.1f C  Lembap %.1f %%\n", t, h);
+
+  if (PAKAI_ADS1115 && !adsSiap) {
+    Serial.println("ADS1115 belum terdeteksi, mencoba lagi. Data tidak dikirim.");
+    adsSiap = mulaiADS();
+    return;
+  }
+
+  float v[N_SENSOR], rs[N_SENSOR];
+  bool semuaNol = true;
+  for (int ch = 0; ch < N_SENSOR; ch++) {
+    rs[ch] = hitungRs(ch, &v[ch]);
+    if (v[ch] > 0.0005f) semuaNol = false;
+    if (isnan(rs[ch])) {
+      Serial.printf("C%d %-7s AO=%.3f V  (%s)\n", KANAL[ch], sensor[ch].nama, v[ch], v[ch] < AO_MIN_V ? "terlalu kecil" : "terlalu besar");
+    } else if (r0[ch] > 0) {
+      Serial.printf("C%d %-7s AO=%.3f V  Rs=%.2f k  Rs/R0=%.2f\n", KANAL[ch], sensor[ch].nama, v[ch], rs[ch], rs[ch] / r0[ch]);
+    } else {
+      Serial.printf("C%d %-7s AO=%.3f V  Rs=%.2f k  (belum dikalibrasi)\n", KANAL[ch], sensor[ch].nama, v[ch], rs[ch]);
+    }
+  }
+
+  if (PAKAI_ADS1115 && semuaNol) {
+    Serial.println("PERINGATAN: semua kanal 0 V (kabel A0/SDA/SCL lepas?). Data tidak dikirim.");
+    return;
+  }
+
+  if (kirimAktif && (kirimSegera || millis() - tKirim >= JEDA_KIRIM_MS)) {
+    tKirim = millis();
+    kirimSegera = false;
+    unsigned long seq = seqKirim++;   // seq naik tiap siklus, juga bila kirim gagal
+    if (seqKirim >= seqBatas) { seqBatas += SEQ_BLOK; simpanSeqBatas(); }
+    if (PAKAI_CLOUDFLARE) { String json = susunJson(t, h, v, rs, seq); if (kirimKeCloudflare(json)) cfOk++; else cfGagal++; }
+    if (PAKAI_MQTT) {
+      if (!r0Lengkap()) Serial.println("MQTT: dilewati, R0 belum lengkap (kirim 'c' setelah pemanasan).");
+      else if (kirimKeMqtt(susunJsonBackend(t, h, rs, seq))) mqttOk++;
+      else mqttGagal++;
+    }
+    if (PAKAI_SHEET)      { if (kirimKeSheet(t, h, v, rs)) sheetOk++; else sheetGagal++; }
+  }
+}
