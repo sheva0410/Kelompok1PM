@@ -12,7 +12,9 @@
 ![MQTT](https://img.shields.io/badge/MQTT-QoS_1-660066?style=for-the-badge&logo=mqtt&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-HTTPS-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
 ![Google Sheets](https://img.shields.io/badge/Google_Sheets-Log-34A853?style=for-the-badge&logo=googlesheets&logoColor=white)
-![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi_3-Docker-A22846?style=for-the-badge&logo=raspberrypi&logoColor=white)
+![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi_3-Edge-A22846?style=for-the-badge&logo=raspberrypi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Kontainer-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Node-RED](https://img.shields.io/badge/Node--RED-Alur_data-8F0000?style=for-the-badge&logo=nodered&logoColor=white)
 
 ![Sensor](https://img.shields.io/badge/sensor_gas-9_MQ-00785a?style=flat-square)
 ![DHT22](https://img.shields.io/badge/suhu_%26_kelembapan-DHT22-0072b2?style=flat-square)
@@ -28,17 +30,17 @@
 ---
 
 > [!NOTE]
-> Branch ini berisi bagian **perangkat keras dan firmware**. Tanggung jawabnya berakhir saat data keluar dari ESP32 (MQTT, Cloudflare, Google Sheets). Penerimaan dan pengolahan data dikerjakan di branch lain.
+> Branch ini berisi bagian **perangkat keras dan firmware ESP32**. Raspberry Pi 3 dijelaskan sebatas perannya di dalam alat.
 
 ## 📑 Daftar isi
 
 | | | |
 |---|---|---|
-| ⚙️ [Cara kerja](#️-cara-kerja) | 🔩 [Perangkat keras](#-perangkat-keras) | 👃 [Sensor gas](#-sensor-gas) |
-| 🔋 [Sistem daya](#-sistem-daya) | 🔌 [Pengkabelan](#-pengkabelan) | 💾 [Firmware](#-firmware) |
-| 🛠️ [Konfigurasi](#️-konfigurasi) | 📦 [Format data](#-format-data) | 🎯 [Kalibrasi R0](#-kalibrasi-r0) |
-| ⌨️ [Perintah Serial](#️-perintah-serial-monitor) | ▶️ [Menyalakan alat](#️-menyalakan-dan-mematikan-alat) | 🩺 [Masalah umum](#-masalah-umum) |
-| 🧰 [Perawatan](#-perawatan-dan-keselamatan) | 👤 [Penanggung jawab](#-penanggung-jawab) | |
+| ⚙️ [Cara kerja](#️-cara-kerja) | 🔩 [Perangkat keras](#-perangkat-keras) | 🍓 [Edge computing](#-edge-computing-raspberry-pi-3) |
+| 👃 [Sensor gas](#-sensor-gas) | 🔋 [Sistem daya](#-sistem-daya) | 🔌 [Pengkabelan](#-pengkabelan) |
+| 💾 [Firmware](#-firmware) | 🛠️ [Konfigurasi](#️-konfigurasi) | 📦 [Format data](#-format-data) |
+| 🎯 [Kalibrasi R0](#-kalibrasi-r0) | ⌨️ [Perintah Serial](#️-perintah-serial-monitor) | ▶️ [Menyalakan alat](#️-menyalakan-dan-mematikan-alat) |
+| 🩺 [Masalah umum](#-masalah-umum) | 🧰 [Perawatan](#-perawatan-dan-keselamatan) | 👤 [Penanggung jawab](#-penanggung-jawab) |
 
 ---
 
@@ -46,34 +48,31 @@
 
 ```mermaid
 flowchart LR
-    subgraph UDARA["🌫️ Udara TPS"]
-        K["Dua kipas"]
-    end
     subgraph BACA["📟 Pembacaan"]
-        MQ["9 sensor MQ"] --> MUX["Multiplekser<br/>CD74HC4067"]
+        MQ["9 sensor MQ<br/>menonjol di bawah kotak"] --> MUX["Multiplekser<br/>CD74HC4067"]
         MUX --> ADS["ADS1115<br/>(I2C)"]
         DHT["DHT22"]
     end
     subgraph OTAK["🧠 ESP32"]
         E["Hitung Rs<br/>dan Rs/R0"]
     end
-    subgraph KIRIM["📡 Tujuan data"]
-        CF["Cloudflare<br/>HTTPS"]
-        MQTT["Broker MQTT"]
-        GS["Google Sheets"]
+    subgraph EDGE["🍓 Raspberry Pi 3 · Docker"]
+        H["Hotspot WiFi"] --> NR["Node-RED"]
+        NR --> DB["Database lokal"]
+        NR --> ML["Machine learning"]
     end
-    K --> MQ
+    CLOUD["☁️ Cloud"]
     ADS --> E
     DHT --> E
-    E -- "tiap 60 detik" --> CF
-    E --> MQTT
-    E --> GS
+    E -- "WiFi, tiap 60 detik" --> H
+    NR --> CLOUD
 ```
 
-1. Dua kipas mengalirkan udara TPS ke sembilan sensor MQ.
+1. Sembilan sensor MQ yang menonjol di bawah kotak mencium udara TPS.
 2. ESP32 memilih satu sensor lewat multiplekser, lalu ADS1115 membaca tegangannya, bergantian untuk kesembilan sensor.
 3. Firmware menghitung hambatan sensor (**Rs**) dan rasio **Rs/R0**.
-4. Setiap **60 detik** data dikirim ke tujuan yang diaktifkan.
+4. Setiap **60 detik** ESP32 mengirim data lewat hotspot WiFi milik Raspberry Pi 3.
+5. Raspberry Pi 3 mengolah data di tepi (edge), menyimpannya, lalu mengirimnya ke cloud.
 
 ## 🔩 Perangkat keras
 
@@ -90,8 +89,20 @@ flowchart LR
 | 📏 ADS1115 | ADC 16-bit, membaca tegangan sensor lewat I2C |
 | 👃 9 sensor gas MQ | Mengukur gas |
 | 🌡️ DHT22 | Suhu dan kelembapan |
-| 🌀 Dua kipas | Mengalirkan udara ke sensor |
-| 🍓 Raspberry Pi 3 | Menjalankan Docker, ada di dalam kotak |
+| 🌀 Dua kipas | Mendinginkan komponen di dalam kotak |
+| 🍓 Raspberry Pi 3 | Edge computing dan hotspot WiFi untuk ESP32 |
+
+## 🍓 Edge computing (Raspberry Pi 3)
+
+Raspberry Pi 3 di dalam kotak adalah pusat pengolahan lokal alat. Semua layanannya dibungkus dalam kontainer **Docker**.
+
+| Tugas | Keterangan |
+|---|---|
+| 📶 Hotspot WiFi | Jaringan tempat ESP32 tersambung |
+| 🔴 Node-RED | Menerima dan mengalirkan data dari ESP32 |
+| 🗄️ Database lokal | Menyimpan data di dalam alat |
+| 🤖 Machine learning | Mengolah data sensor di tepi (edge) |
+| ☁️ Kirim ke cloud | Meneruskan data ke cloud |
 
 ## 👃 Sensor gas
 
@@ -215,7 +226,8 @@ File utama: **`smarttps_backend.ino`**
 | `PAKAI_CLOUDFLARE` | Kirim ke Cloudflare Worker lewat HTTPS |
 | `PAKAI_MQTT` | Kirim ke broker MQTT |
 | `PAKAI_SHEET` | Kirim ke Google Sheets |
-| `MQTT_HOST` · `MQTT_PORT` · `MQTT_TLS` | Alamat broker MQTT |
+| Nama dan sandi WiFi | Hotspot Raspberry Pi 3 |
+| `MQTT_HOST` · `MQTT_PORT` · `MQTT_TLS` | Alamat broker MQTT di jaringan hotspot |
 | `CF_URL` · `SHEET_URL` | Alamat tujuan HTTPS |
 | `JEDA_KIRIM_MS` | Jeda kirim, `60000` ms |
 
