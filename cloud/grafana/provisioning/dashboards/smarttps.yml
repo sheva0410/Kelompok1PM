@@ -5,4 +5,4 @@ providers:
     type: file
     allowUiUpdates: false
     options:
-      path: /etc/grafana/dashboards
+      path: /var/lib/grafana/dashboards

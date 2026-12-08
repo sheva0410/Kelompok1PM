@@ -10,7 +10,7 @@
         "id": "broker-emqx",
         "type": "mqtt-broker",
         "name": "EMQX",
-        "broker": "${EMQX_HOST}",
+        "broker": "emqx",
         "port": "1883",
         "clientid": "smarttps-nodered",
         "autoConnect": true,

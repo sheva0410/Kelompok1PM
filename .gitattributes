@@ -1,2 +1,0 @@
-# Skrip shell dijalankan di Linux (container, Pi); CRLF dari Windows membuatnya gagal
-*.sh text eol=lf

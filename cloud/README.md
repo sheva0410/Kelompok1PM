@@ -4,12 +4,12 @@ Compose untuk sisi *cloud* pada arsitektur Pi-lab v2 (gerbang MQTT, pemroses ali
 
 | *Service* | *Image* | Port di komputer | Fungsi |
 | --- | --- | --- | --- |
-| `emqx` | `emqx/Dockerfile` (`emqx/emqx:6.3.3`) | 8883 (MQTT TLS), 127.0.0.1:18083 (*dashboard*), 127.0.0.1:11883 (MQTT tanpa TLS, uji lokal) | Gerbang MQTT, tujuan *bridge* dari Mosquitto di Pi |
-| `postgres` | `postgres/Dockerfile` (`postgres:18.7-alpine` + skema) | 127.0.0.1:15432 | *Database* pusat (data panas) |
+| `emqx` | `emqx/emqx:6.3.3` | 8883 (MQTT TLS), 127.0.0.1:18083 (*dashboard*), 127.0.0.1:11883 (MQTT tanpa TLS, uji lokal) | Gerbang MQTT, tujuan *bridge* dari Mosquitto di Pi |
+| `postgres` | `postgres:18.7-alpine` | 127.0.0.1:15432 | *Database* pusat (data panas) |
 | `nodered` | dibangun dari `nodered/Dockerfile` (`nodered/node-red:5.0.10` + `pg`, `minio`) | 127.0.0.1:11880 (editor) | Memeriksa pesan sensor, menyimpan ke PostgreSQL dan MinIO |
-| `minio` | `minio/Dockerfile` (`cgr.dev/chainguard/minio`, dipatok *digest*, RELEASE.2026-11-16) | 127.0.0.1:19001 (konsol) | Arsip pesan mentah, bahan latih ulang model |
-| `grafana` | `grafana/Dockerfile` (`grafana/grafana:13.3.1` + *provisioning*) | 127.0.0.1:13000 | *Dashboard* dan *alert* ke Telegram |
-| `mlflow` | `mlflow/Dockerfile` (`ghcr.io/mlflow/mlflow:v3.18.0`) | 127.0.0.1:15000 (UI) | Catatan setiap latih ulang dan daftar versi model |
+| `minio` | `cgr.dev/chainguard/minio` (dipatok *digest*, RELEASE.2026-11-16) | 127.0.0.1:19001 (konsol) | Arsip pesan mentah, bahan latih ulang model |
+| `grafana` | `grafana/grafana:13.3.1` | 127.0.0.1:13000 | *Dashboard* dan *alert* ke Telegram |
+| `mlflow` | `ghcr.io/mlflow/mlflow:v3.18.0` | 127.0.0.1:15000 (UI) | Catatan setiap latih ulang dan daftar versi model |
 | `retrain` | dibangun dari `retrain/Dockerfile` | - | Latih ulang terjadwal dari data mentah MinIO |
 
 EMQX 6.x berlisensi BSL 1.1 dan gratis untuk satu *node* (lisensi *community*). MinIO berhenti merilis *image* Docker resmi sejak Oktober 2025, jadi dipakai *image* Chainguard yang dibangun dari kode sumber MinIO; hanya tag `latest` yang gratis, sehingga dipatok dengan *digest*.
@@ -111,52 +111,6 @@ UI MLflow: http://localhost:15000 (tanpa login, hanya dari komputer ini). Metada
 `postgres/init.sql` membuat tabel `monitor_node` dan `monitor_reading`, sama persis dengan migrasi Django #11, lalu mendaftarkan N1-N4. Skrip ini hanya berjalan saat volume `pg_data` masih kosong. Untuk mengulang dari nol: `docker compose down -v` (seluruh data ikut terhapus).
 
 Masuk ke psql: `docker compose exec postgres psql -U smarttps -d smarttps`.
-
-## Deploy ke Railway
-
-Railway tidak menjalankan `docker-compose.yml`: setiap layanan menjadi satu *service*, maksimal satu volume per *service*, dan file tidak bisa dipasang dari laptop. Karena itu pengaturan tiap layanan ada di Dockerfile-nya, dan sertifikat serta akun EMQX dikirim sebagai variabel base64.
-
-Perkiraan biaya: RAM sekitar 1,9 GiB (lihat Catatan), Railway menagih sekitar $10/GB/bulan, jadi sekitar $20/bulan di paket Hobby. Tanpa `mlflow` dan `retrain` sekitar $14/bulan.
-
-1. Buat *project* di railway.com, lalu buat *service* dari repo GitHub ini. Nama *service* harus sama dengan tabel, karena alamat internalnya `<nama>.railway.internal`.
-
-   | *Service* | Root Directory | Volume | Variabel |
-   | --- | --- | --- | --- |
-   | `postgres` | `cloud/postgres` | `/var/lib/postgresql` | `POSTGRES_PASSWORD`, `GRAFANA_DB_PASSWORD` |
-   | `emqx` | `cloud/emqx` | `/opt/emqx/data` | `EMQX_DASHBOARD__DEFAULT_PASSWORD`, `EMQX_CA_CRT_B64`, `EMQX_SERVER_CRT_B64`, `EMQX_SERVER_KEY_B64`, `EMQX_ACCOUNTS_B64`, `RAILWAY_RUN_UID=0` |
-   | `minio` | `cloud/minio` | `/data` | `MINIO_ROOT_PASSWORD`, `RAILWAY_RUN_UID=0` |
-   | `nodered` | `cloud/nodered` | - | `NODERED_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_ROOT_USER=smarttps`, `MINIO_ROOT_PASSWORD`, `TZ=Asia/Jakarta`, `POSTGRES_HOST=postgres.railway.internal`, `MINIO_HOST=minio.railway.internal`, `EMQX_HOST=emqx.railway.internal` |
-   | `grafana` | `cloud/grafana` | `/var/lib/grafana` | `GF_SECURITY_ADMIN_PASSWORD`, `GRAFANA_DB_PASSWORD`, `POSTGRES_HOST=postgres.railway.internal`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `RAILWAY_RUN_UID=0` |
-   | `mlflow` | `cloud/mlflow` | `/mlflow` | `MLFLOW_ALLOWED_HOSTS=mlflow.railway.internal:5000` |
-   | `retrain` | (kosong, akar repo) | - | `RAILWAY_DOCKERFILE_PATH=cloud/retrain/Dockerfile`, `MINIO_ROOT_USER=smarttps`, `MINIO_ROOT_PASSWORD`, `MINIO_HOST=minio.railway.internal`, `MLFLOW_TRACKING_URI=http://mlflow.railway.internal:5000` |
-
-   `RAILWAY_RUN_UID=0` dibutuhkan karena volume Railway milik root, sedangkan *image* itu berjalan sebagai user biasa. Nilai kata sandi diambil dari `cloud/.env`.
-
-2. Di *service* `emqx`: Settings, Networking, TCP Proxy ke port `8883`. Catat alamatnya, misalnya `xxxx.proxy.rlwy.net:12345`.
-
-3. Buat sertifikat yang memuat alamat itu, lalu ubah ke base64 untuk variabel `emqx` (Git Bash di Windows perlu `MSYS_NO_PATHCONV=1`):
-
-   ```bash
-   cd cloud
-   rm -rf certs        # CA baru: ca.crt di Pi juga harus diganti
-   MSYS_NO_PATHCONV=1 EXTRA_SAN="DNS:xxxx.proxy.rlwy.net" bash setup.sh
-   for f in ca.crt server.crt server.key; do echo "$f: $(base64 -w0 certs/$f)"; done
-   echo "accounts.csv: $(base64 -w0 emqx/accounts.csv)"
-   ```
-
-4. Di *service* `grafana`: Settings, Networking, Generate Domain ke port `3000`. Hanya Grafana yang diberi domain publik. MLflow tidak punya login, dan editor Node-RED, konsol MinIO, serta *dashboard* EMQX cukup di jaringan privat Railway.
-
-5. Di Pi, isi `edge/.env` lalu salin `cloud/certs/ca.crt` yang baru ke `edge/certs/ca.crt`:
-
-   ```
-   CLOUD_HOST=xxxx.proxy.rlwy.net
-   CLOUD_PORT=12345
-   BRIDGE_PASSWORD=<BRIDGE_PASSWORD dari cloud/.env>
-   ```
-
-   Lalu `docker compose up -d` di folder `edge`. Bila berhasil, log Mosquitto menampilkan `Connecting bridge cloud` tanpa galat TLS, dan klien `pi-tps-1` muncul di EMQX.
-
-Mengubah flow Node-RED di Railway: ubah `nodered/flows.json` di repo lalu *push*, karena *service* `nodered` tidak memakai volume dan perubahan dari editor hilang saat *redeploy*.
 
 ## Catatan
 
