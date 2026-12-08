@@ -20,7 +20,7 @@ docker compose up -d
 docker compose logs mosquitto     # harus ada "Connecting bridge cloud"
 ```
 
-Di Pi asli: salin `ca.crt` dari *cloud* ke `edge/certs/`, lalu isi `edge/.env` dengan `BRIDGE_PASSWORD` (akun `pi-bridge`), `CLOUD_HOST` (alamat VPS), dan `POSTGRES_PASSWORD` (acak, untuk PostgreSQL lokal). Alamat VPS juga harus ada di sertifikat EMQX (`EXTRA_SAN` saat menjalankan `setup.sh`).
+Di Pi asli: salin `ca.crt` dari *cloud* ke `edge/certs/`, lalu isi `edge/.env` dengan `BRIDGE_PASSWORD` (akun `pi-bridge`), `CLOUD_HOST` (alamat VPS), `CLOUD_PORT` (bila EMQX tidak di port 8883, misalnya TCP Proxy Railway), dan `POSTGRES_PASSWORD` (acak, untuk PostgreSQL lokal). Alamat VPS juga harus ada di sertifikat EMQX (`EXTRA_SAN` saat menjalankan `setup.sh`).
 
 ## *Bridge* ke *cloud*
 

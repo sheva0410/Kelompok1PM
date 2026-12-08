@@ -6,12 +6,12 @@ const { parseReading, parseLevel, saveReading, saveLevel } = require('./reading'
 
 const env = process.env;
 
-const pg = new Pool({ host: 'postgres', database: 'smarttps', user: 'smarttps', password: env.POSTGRES_PASSWORD });
+const pg = new Pool({ host: env.POSTGRES_HOST || 'postgres', database: 'smarttps', user: 'smarttps', password: env.POSTGRES_PASSWORD });
 // tanpa ini, koneksi diam yang putus (misalnya PostgreSQL restart) membuat Node-RED crash
 pg.on('error', err => console.error('PostgreSQL:', err.message));
 
 const minio = new Minio.Client({
-  endPoint: 'minio', port: 9000, useSSL: false,
+  endPoint: env.MINIO_HOST || 'minio', port: 9000, useSSL: false,
   accessKey: env.MINIO_ROOT_USER, secretKey: env.MINIO_ROOT_PASSWORD,
 });
 
