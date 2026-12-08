@@ -3,7 +3,7 @@ datasources:
   - name: PostgreSQL SMART-TPS
     uid: smarttps-pg
     type: grafana-postgresql-datasource
-    url: postgres:5432
+    url: ${POSTGRES_HOST}:5432   # postgres di docker compose, postgres.railway.internal di Railway
     user: grafana    # akun baca-saja (postgres/02-grafana-user.sh)
     isDefault: true
     jsonData:

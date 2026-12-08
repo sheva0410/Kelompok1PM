@@ -10,10 +10,12 @@ services:
     environment:
       BRIDGE_PASSWORD: ${BRIDGE_PASSWORD:?isi BRIDGE_PASSWORD di .env}
       CLOUD_HOST: ${CLOUD_HOST:-host.docker.internal}
+      CLOUD_PORT: ${CLOUD_PORT:-8883}   # Railway: port TCP Proxy EMQX
     # Mosquitto tidak membaca variabel lingkungan, jadi kata sandi dan alamat cloud
     # disisipkan ke salinan mosquitto.conf saat container mulai.
     command: >-
       sh -c "sed -e \"s|__BRIDGE_PASSWORD__|$$BRIDGE_PASSWORD|\" -e \"s|__CLOUD_HOST__|$$CLOUD_HOST|\"
+      -e \"s|__CLOUD_PORT__|$$CLOUD_PORT|\"
       /etc/smarttps/mosquitto.conf > /mosquitto/config/mosquitto.conf
       && exec mosquitto -c /mosquitto/config/mosquitto.conf"
     ports:

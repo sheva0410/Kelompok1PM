@@ -40,7 +40,7 @@ MODEL_NAME = 'smarttps-kmeans'
 
 def load_messages(days):
     """Ambil pesan mentah dari MinIO untuk `days` hari terakhir. Nama objek: <node>/<tanggal UTC>/..."""
-    client = Minio('minio:9000', access_key=env['MINIO_ROOT_USER'], secret_key=env['MINIO_ROOT_PASSWORD'], secure=False)
+    client = Minio(env.get('MINIO_HOST', 'minio') + ':9000', access_key=env['MINIO_ROOT_USER'], secret_key=env['MINIO_ROOT_PASSWORD'], secure=False)
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%d')
     messages = []
     # ponytail: satu GET per pesan (~5.760/hari); baca per jam/JSONL bila latih ulang jadi terlalu lama
