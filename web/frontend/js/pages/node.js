@@ -125,7 +125,7 @@
     if (state.tab === "level") {
       UI.chart(document.getElementById("cLevel"), {
         pts: series("level"), tmin: from, tmax: to, h: 240, yMin: -0.5, yMax: 2.5, step: true, ml: 62, levelGradient: true,
-        ticks: [{ v: 0, label: "Rendah" }, { v: 1, label: "Sedang" }, { v: 2, label: "Tinggi" }],
+        ticks: [{ v: 0, label: "Normal" }, { v: 1, label: "Sedang" }, { v: 2, label: "Tinggi" }],
         bands: [{ from: -0.5, to: 0.5, cls: "lv-0" }, { from: 0.5, to: 1.5, cls: "lv-1" }, { from: 1.5, to: 2.5, cls: "lv-2" }],
         fmt: function (v) { return UI.LV[Math.round(v)]; }
       });

@@ -87,18 +87,36 @@ Format *payload* sudah disetujui di issue #5 ([Format_Payload_MQTT_SMART-TPS.txt
 
 Relasi: satu `NODE` punya banyak `READING`, `R0_CONFIG`, dan `NOTIFICATION`. Satu `READING` menghasilkan satu `PREDICTION`.
 
+Yang sudah diimplementasikan menyimpang sedikit dari rancangan di atas: R0 disimpan di kolom `r0` dan `r0_at` pada `Node` (sekadar catatan admin), tingkat bau di kolom `level` dan `model_ver` pada `Reading`, kuesioner SUS di model `SusResponse`, dan notifikasi tidak punya tabel karena dihitung dari data (`/api/notifications`).
+
 ## REST API
 
 | Metode | *Endpoint* | Pengguna | Fungsi |
 | --- | --- | --- | --- |
-| POST | `/api/auth/login` | pengelola, admin | Mengembalikan *token* |
-| GET | `/api/status` | *dashboard*, *mobile* | Status TPS gabungan dan tingkat tiap *node* |
-| GET | `/api/nodes/{id}/readings?from=&to=` | *dashboard*, *mobile* | Riwayat pembacaan dan tingkat bau, dengan paginasi |
-| GET | `/api/nodes/{id}/trend` | *dashboard*, *mobile* | Tren naik, stabil, atau turun |
-| POST | `/api/reports` | warga | Mengirim laporan bau |
-| GET, PATCH | `/api/reports` | pengelola | Melihat laporan dan mengubah statusnya |
-| GET | `/api/export?from=&to=` | pengelola | CSV pembacaan dan tingkat bau |
-| POST, PUT | `/api/nodes`, `/api/nodes/{id}/r0` | admin | Mendaftarkan *node* dan menyimpan R0 |
+| POST | `/api/auth/login`, `/api/auth/register`, `/api/auth/logout` | semua | Masuk (mengembalikan *token*), daftar akun warga, keluar |
+| GET, PUT | `/api/auth/profile` | semua yang masuk | Profil dan ubah email |
+| PUT | `/api/auth/password` | semua yang masuk | Ganti kata sandi |
+| GET | `/api/status` | semua yang masuk | Status TPS gabungan, tingkat dan tren tiap *node* |
+| GET | `/api/nodes/{id}/readings?from=&to=` | semua yang masuk | Riwayat pembacaan (Rs/R0, suhu, kelembapan, tingkat), maksimal 7 hari. Waktu dalam milidetik atau ISO 8601 |
+| GET | `/api/notifications?hours=` | semua yang masuk | Kejadian Tinggi 3 kali berturut-turut dan *node* tidak aktif, dihitung dari data |
+| GET, POST | `/api/reports` | warga (miliknya), pengelola dan admin (semua); POST hanya warga | Daftar dan kirim laporan bau, foto dikirim sebagai data URL JPEG atau PNG |
+| PATCH | `/api/reports/{id}` | pengelola, admin | Ubah status laporan |
+| GET | `/api/export?node=&from=&to=` | pengelola, admin | CSV pembacaan dan tingkat bau |
+| GET | `/api/nodes` | semua yang masuk | Daftar *node* dengan posisi dan R0 |
+| POST | `/api/nodes` | admin | Daftarkan *node* |
+| PUT, DELETE | `/api/nodes/{id}` | admin | Ubah lokasi atau posisi, hapus *node* |
+| PUT | `/api/nodes/{id}/r0` | admin | Catat sembilan nilai R0 dari Serial Monitor ESP32 |
+| DELETE | `/api/nodes/{id}/readings` | admin | Hapus histori satu *node* |
+| GET, POST, DELETE | `/api/accounts`, `/api/accounts/{username}` | admin | Kelola akun |
+| GET, POST, DELETE | `/api/sus`, `/api/sus/{id}` | POST semua yang masuk, lainnya admin | Kuesioner SUS dan rekapnya |
+| GET | `/api/health` | tanpa login | Pemeriksaan hidup untuk Docker |
+
+Kesalahan berbentuk `{"detail": "...", "fields": {"isian": "pesan"}}`. Login salah memakai 400 (bukan 401), karena 401 berarti sesi habis.
+Pembacaan tanpa tingkat (DHT22 gagal) tidak ikut `/api/status` maupun `/api/nodes/{id}/readings`.
+Endpoint ini diperiksa oleh `monitor/test_api.py`.
+
+`python manage.py bootstrap` (dijalankan otomatis oleh Dockerfile setelah `migrate`) membuat node N1 sampai N4, akun admin pertama
+dari `WEB_ADMIN_PASSWORD`, dan memberi izin baca tabel sensor kepada akun Grafana.
 
 ## Aturan sistem
 

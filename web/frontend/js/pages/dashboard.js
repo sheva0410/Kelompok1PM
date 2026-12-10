@@ -88,7 +88,7 @@
     var head;
     if (st.level === 2) head = st.worst.join(", ") + " butuh tindakan. Tingkat bau tinggi di " + byId(st, st.worst[0]).nama.toLowerCase() + ".";
     else if (st.level === 1) head = "Bau mulai terasa di " + st.worst.join(", ") + ". Pantau tren dalam 15 menit ke depan.";
-    else if (st.level === 0) head = "Semua node aktif mencatat tingkat bau rendah.";
+    else if (st.level === 0) head = "Semua node aktif mencatat tingkat bau normal.";
     else head = "Tidak ada node yang mengirim data.";
     var cls = UI.lvCls(st.level, st.level != null);
     document.getElementById("statusSlot").innerHTML =
@@ -96,7 +96,7 @@
         '<div class="tps-top ' + cls + '"><small>Status TPS</small><strong>' + UI.lvName(st.level, st.level != null) + "</strong></div>" +
         '<div class="tps-body"><div class="tps-head">' + UI.esc(head) + "</div>" +
           '<div class="tps-counts">' +
-            countBox(st.counts[2], "tinggi", "lv-2") + countBox(st.counts[1], "sedang", "lv-1") + countBox(st.counts[0], "rendah", "lv-0") + countBox(st.offline, "nonaktif", "lv-off") +
+            countBox(st.counts[2], "tinggi", "lv-2") + countBox(st.counts[1], "sedang", "lv-1") + countBox(st.counts[0], "normal", "lv-0") + countBox(st.offline, "nonaktif", "lv-off") +
           "</div>" +
           (notifs.length ? '<div class="tps-alerts">' + notifs.slice(0, 2).map(function (n) {
             return '<div class="al ' + UI.lvCls(n.level, n.level != null) + '"><time>' + UI.time(n.t) + "</time><span>" + UI.esc(n.pesan) + "</span></div>";
@@ -155,7 +155,7 @@
   var tourDone = false;
   function startTour() {
     var steps = user.role === "Warga" ? [
-      { sel: "#statusSlot", title: "Kondisi bau sekarang", text: "Kotak berwarna ini menunjukkan kondisi bau di TPS saat ini. Hijau berarti rendah, kuning sedang, merah tinggi. Data diperbarui tiap menit." },
+      { sel: "#statusSlot", title: "Kondisi bau sekarang", text: "Kotak berwarna ini menunjukkan kondisi bau di TPS saat ini. Hijau berarti normal, kuning sedang, merah tinggi. Data diperbarui tiap menit." },
       { sel: "#map", title: "Denah TPS", text: "Ada empat titik pemantau di sekitar TPS. Seret denah untuk memutar, lalu klik titik untuk melihat detailnya." },
       { sel: ".hero-cta", title: "Laporkan bau", text: "Mencium bau menyengat? Tekan tombol ini, pilih seberapa bau, lalu ceritakan singkat. Laporan langsung masuk ke pengelola TPS." },
       { sel: "#reports", title: "Pantau laporan Anda", text: "Laporan yang Anda kirim muncul di sini beserta statusnya: Baru, Diproses, atau Selesai." }

@@ -3,25 +3,26 @@
 Frontend dashboard SMART-TPS empat node. Alurnya mengikuti web SMART-TPS terdahulu (login → dashboard → detail → laporan),
 dengan isi yang disesuaikan ke proposal (SRS 4.5.1, SDD 5.2.4, Tabel 5.5).
 
-Saat ini semua data masih **data contoh** dari `js/mock-api.js`, belum terhubung ke backend.
+Semua data datang dari backend Django (`web/backend`) lewat `js/api.js`. Alamat backend diatur di `js/config.js`.
 
 ## Menjalankan
 
-Buka `index.html` langsung di browser, atau jalankan server lokal dari folder ini:
+Web ini butuh backend. Cara paling mudah adalah seluruh stack cloud (`cloud/README.md`): Caddy menyajikan folder ini
+dan meneruskan `/api` ke Django, jadi web dan API satu alamat.
+
+Untuk mengembangkan web saja, jalankan backend lokal dan satu server yang meneruskan `/api`:
 
 ```bash
-python -m http.server 5500
+cd web/backend && DEBUG=1 python manage.py migrate && python manage.py bootstrap   # SQLite, node N1-N4
+DEBUG=1 python manage.py runserver 8000
 ```
 
-lalu buka `http://localhost:5500`.
+lalu isi `js/config.js` dengan `window.SMARTTPS_API = "http://localhost:8000";` dan sajikan folder ini
+(`python -m http.server 5500`, buka `http://localhost:5500`). Tambahkan `http://localhost:5500` ke
+`CORS_ALLOWED_ORIGINS` di `web/backend/.env` (dengan `DEBUG=1` dan daftar itu kosong, semua alamat diizinkan).
 
-Akun contoh:
-
-| Username | Password | Peran |
-|---|---|---|
-| `pengelola` | `pengelola123` | Pengelola TPS |
-| `admin` | `admin123` | Administrator |
-| `warga` | `warga123` | Warga |
+Akun pertama adalah `admin`, dibuat `bootstrap` bila `WEB_ADMIN_PASSWORD` diisi. Pengelola dan admin lain dibuat dari
+halaman Kelola node; warga mendaftar sendiri.
 
 ## Halaman
 
@@ -67,7 +68,8 @@ web/frontend/
 └── js/
     ├── vendor/         Three.js r147 + OrbitControls (disimpan lokal, jalan tanpa internet)
     ├── scene3d.js      denah TPS 3D: pagar, timbunan, bak kontainer, 4 node berwarna sesuai tingkat bau
-    ├── mock-api.js     data contoh + fungsi Api.* (pengganti backend)
+    ├── config.js       alamat backend (kosong = satu alamat dengan web)
+    ├── api.js          fungsi Api.* yang memanggil backend
     ├── ui.js           komponen bersama: navbar, cek login, denah 2D/3D, grafik, toast
     └── pages/*.js      logika tiap halaman
 ```
@@ -82,10 +84,10 @@ web/frontend/
 - Posisi node mengikuti `pos_x` dan `pos_y` (meter) dari halaman Kelola node.
 - Hemat daya: denah tidak digambar ulang saat diam. Saat diputar 60 fps; animasi node Sedang/Tinggi 30 fps (HP 20 fps); putaran otomatis berhenti setelah 25 detik; render berhenti saat denah tidak terlihat atau tab disembunyikan. Di HP dan perangkat lemah (≤ 4 inti CPU atau ≤ 4 GB RAM) bayangan dimatikan dan resolusi maksimal 1,5×.
 
-## Menghubungkan ke backend
+## Endpoint backend
 
-Halaman hanya memanggil fungsi `Api.*`. Saat backend siap, ganti isi fungsi di `js/mock-api.js`
-dengan `fetch()` ke endpoint yang tertulis di komentarnya (Tabel 5.2 proposal):
+Halaman hanya memanggil fungsi `Api.*` di `js/api.js`. Setiap fungsi memanggil satu endpoint di `web/backend/monitor/api.py`
+(Tabel 5.2 proposal):
 
 | Fungsi | Endpoint |
 |---|---|
@@ -98,7 +100,7 @@ dengan `fetch()` ke endpoint yang tertulis di komentarnya (Tabel 5.2 proposal):
 | `Api.exportCsv` | `GET /api/export?node=&from=&to=` |
 | `Api.getNotifications` | `GET /api/notifications?hours=` (endpoint baru, belum ada di Tabel 5.2) |
 | `Api.getNodes` / `addNode` / `updateNode` / `deleteNode` | `GET` / `POST /api/nodes`, `PUT` / `DELETE /api/nodes/{id}` |
-| `Api.saveNodePositions` / `measureR0` / `deleteReadings` | `PUT /api/nodes/{id}`, `PUT /api/nodes/{id}/r0`, `DELETE /api/nodes/{id}/readings` |
+| `Api.saveNodePositions` / `saveR0` / `deleteReadings` | `PUT /api/nodes/{id}`, `PUT /api/nodes/{id}/r0`, `DELETE /api/nodes/{id}/readings` |
 | `Api.getAccounts` / `addAccount` / `deleteAccount` | `GET` / `POST /api/accounts`, `DELETE /api/accounts/{username}` (endpoint baru) |
 | `Api.changePassword` / `updateEmail` | `PUT /api/auth/password`, `PUT /api/auth/profile` (endpoint baru) |
 | `Api.submitSus` / `getSusResponses` / `deleteSus` | `POST` / `GET /api/sus`, `DELETE /api/sus/{id}` (endpoint baru; bisa juga disimpan tanpa backend, misalnya Google Form) |
@@ -109,6 +111,6 @@ Token login disimpan di `localStorage` (kunci `smarttps_session`) dan dikirim se
 
 ## Keputusan yang belum final
 
-- Nama tingkat bau: Rendah/Sedang/Tinggi (dipakai di sini), Normal/Sedang/Tinggi, atau Aman/Waspada/Bahaya.
+- Nama tingkat bau: Normal/Sedang/Tinggi, sama dengan model K-Means dan database.
 - Proposal (tabel `USER`) hanya punya peran pengelola dan admin. Di sini warga punya akun seperti di web terdahulu, jadi tabel `USER` dan `CITIZEN_REPORT` perlu kolom peran warga dan pelapor.
 - Foto pada laporan warga tidak ada di proposal. Di sini foto opsional.

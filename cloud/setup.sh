@@ -11,9 +11,14 @@ random_secret() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-24; }
 
 # 1. kata sandi di .env (hanya menambah yang belum ada)
 touch .env
-for v in EMQX_DASHBOARD_PASSWORD POSTGRES_PASSWORD BRIDGE_PASSWORD NODERED_PASSWORD MINIO_ROOT_PASSWORD GRAFANA_ADMIN_PASSWORD GRAFANA_DB_PASSWORD; do
+for v in EMQX_DASHBOARD_PASSWORD POSTGRES_PASSWORD BRIDGE_PASSWORD NODERED_PASSWORD MINIO_ROOT_PASSWORD GRAFANA_ADMIN_PASSWORD GRAFANA_DB_PASSWORD WEB_ADMIN_PASSWORD; do
   grep -q "^$v=." .env || { sed -i "/^$v=/d" .env; echo "$v=$(random_secret)" >> .env; echo "dibuat: $v"; }
 done
+grep -q '^DJANGO_SECRET_KEY=.' .env || {
+  sed -i '/^DJANGO_SECRET_KEY=/d' .env
+  echo "DJANGO_SECRET_KEY=$(openssl rand -base64 72 | tr -dc A-Za-z0-9 | cut -c1-60)" >> .env
+  echo "dibuat: DJANGO_SECRET_KEY"
+}
 set -a; . ./.env; set +a
 
 # 2. sertifikat: CA sendiri, lalu sertifikat server EMQX
