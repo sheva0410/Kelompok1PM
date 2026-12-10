@@ -27,6 +27,10 @@ class Node(models.Model):
     pos_x = models.FloatField(default=0)  # posisi pada denah
     pos_y = models.FloatField(default=0)
     aktif = models.BooleanField(default=True)
+    # R0 sembilan sensor (kOhm) yang dicatat admin dari Serial Monitor ESP32; hanya catatan,
+    # karena perangkat mengirim Rs/R0 dan menghitung R0 sendiri
+    r0 = models.JSONField(null=True, blank=True)
+    r0_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.node_id} - {self.nama}"
@@ -35,9 +39,8 @@ class Node(models.Model):
 # 3. Satu pembacaan dari satu node (dulu SensorLog)
 class Reading(models.Model):
     class Level(models.IntegerChoices):
-        # Disimpan sebagai angka; teks label menunggu keputusan tim
-        # (issue #11: Normal/Sedang/Tinggi, proposal: rendah/sedang/tinggi).
-        RENDAH = 0, "Rendah"
+        # Disimpan sebagai angka. Teks label sama dengan model K-Means (Normal/Sedang/Tinggi).
+        NORMAL = 0, "Normal"
         SEDANG = 1, "Sedang"
         TINGGI = 2, "Tinggi"
 
@@ -62,7 +65,8 @@ class Reading(models.Model):
 
     # Hasil K-Means, diisi listener (issue #26)
     level = models.IntegerField(choices=Level.choices, null=True, blank=True)
-    model_ver = models.CharField(max_length=20, blank=True)
+    # db_default: Node-RED menyimpan pembacaan tanpa kolom ini (level menyusul), jadi PostgreSQL perlu nilai bawaan
+    model_ver = models.CharField(max_length=20, blank=True, default='', db_default='')
 
     class Meta:
         ordering = ["-waktu"]
@@ -98,3 +102,20 @@ class Report(models.Model):
 
     def __str__(self):
         return f"Laporan {self.user.username} - {self.node_id or 'tanpa node'}"
+
+
+# 5. Jawaban kuesioner SUS (UAT)
+class SusResponse(models.Model):
+    kode = models.CharField(max_length=50)  # nama atau kode partisipan
+    peran = models.CharField(max_length=50)
+    platform = models.CharField(max_length=50, default="Dashboard web")
+    answers = models.JSONField()  # 10 angka 1..5
+    score = models.FloatField()  # 0..100, rumus Lampiran F
+    by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="sus_responses")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"SUS {self.kode} - {self.score}"

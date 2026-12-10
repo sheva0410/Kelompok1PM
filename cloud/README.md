@@ -9,6 +9,8 @@ Compose untuk sisi *cloud* pada arsitektur Pi-lab v2 (gerbang MQTT, pemroses ali
 | `nodered` | dibangun dari `nodered/Dockerfile` (`nodered/node-red:5.0.10` + `pg`, `minio`) | 127.0.0.1:11880 (editor) | Memeriksa pesan sensor, menyimpan ke PostgreSQL dan MinIO |
 | `minio` | `cgr.dev/chainguard/minio` (dipatok *digest*, RELEASE.2026-11-16) | 127.0.0.1:19001 (konsol) | Arsip pesan mentah, bahan latih ulang model |
 | `grafana` | `grafana/grafana:13.3.1` | 127.0.0.1:13000 | *Dashboard* dan *alert* ke Telegram |
+| `web` | dibangun dari `../web/backend/Dockerfile` (Django + gunicorn) | - (lewat `caddy`) | API dashboard web, pemilik tabel database |
+| `caddy` | `caddy:2.10-alpine` | 80 dan 443 | Menyajikan `web/frontend`, meneruskan `/api` dan `/media` ke `web`, HTTPS otomatis bila `SITE_ADDRESS` berisi domain |
 | `mlflow` | `ghcr.io/mlflow/mlflow:v3.18.0` | 127.0.0.1:15000 (UI) | Catatan setiap latih ulang dan daftar versi model |
 | `retrain` | dibangun dari `retrain/Dockerfile` | - | Latih ulang terjadwal dari data mentah MinIO |
 
@@ -24,6 +26,8 @@ bash setup.sh            # .env, sertifikat, akun MQTT awal, bahan untuk edge/
 docker compose up -d
 docker compose ps        # tunggu sampai emqx dan postgres (healthy)
 ```
+
+Setelah `ps` menunjukkan `web` (healthy), buka `http://localhost` (alamat server bila di VPS) dan masuk sebagai `admin` dengan `WEB_ADMIN_PASSWORD` dari `.env`. Bila port 80 terpakai, isi `HTTP_PORT` dan `HTTPS_PORT` di `.env`. Untuk HTTPS di server, arahkan sebuah nama domain ke alamat server, isi `SITE_ADDRESS` di `.env` (lihat `.env.example`), lalu buka port 80 dan 443.
 
 `setup.sh` hanya membuat yang belum ada. Untuk VPS, tambahkan alamatnya ke sertifikat: `EXTRA_SAN="DNS:nama.domain,IP:1.2.3.4" bash setup.sh` (hapus `certs/` dulu bila sertifikat sudah pernah dibuat).
 
@@ -108,7 +112,12 @@ UI MLflow: http://localhost:15000 (tanpa login, hanya dari komputer ini). Metada
 
 ## Database
 
-`postgres/init.sql` membuat tabel `monitor_node` dan `monitor_reading`, sama persis dengan migrasi Django #11, lalu mendaftarkan N1-N4. Skrip ini hanya berjalan saat volume `pg_data` masih kosong. Untuk mengulang dari nol: `docker compose down -v` (seluruh data ikut terhapus).
+Tabel dibuat oleh Django saat `web` mulai (`migrate`, lalu `bootstrap` yang mengisi node N1-N4, akun `admin`, dan izin baca untuk Grafana).
+Node-RED, Grafana, dan latih ulang memakai tabel `monitor_node` dan `monitor_reading` yang sama. `postgres/init.sql` tidak dipakai di cloud lagi;
+file itu hanya dipakai `edge/` di Pi, yang tidak menjalankan Django.
+
+Volume `pg_data` dari versi lama (tabel dibuat `init.sql`) tidak bisa dipakai `migrate`, karena tabelnya sudah ada. Di laptop uji, hapus dulu:
+`docker compose down -v` (seluruh data ikut terhapus).
 
 Masuk ke psql: `docker compose exec postgres psql -U smarttps -d smarttps`.
 

@@ -12,7 +12,7 @@
 
   var T = window.THREE;
   var W = 26, D = 15;
-  var LV_NAME = ["Rendah", "Sedang", "Tinggi"];
+  var LV_NAME = ["Normal", "Sedang", "Tinggi"];
   var COLORS = { 0: 0x34d17a, 1: 0xffc233, 2: 0xff5a4e, off: 0x7d8794 };
 
   function webglOk() {

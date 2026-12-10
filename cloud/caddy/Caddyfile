@@ -1,0 +1,25 @@
+# Satu alamat untuk web dan API. SITE_ADDRESS berisi nama domain (HTTPS otomatis dari Let's Encrypt)
+# atau :80 (HTTP biasa, untuk uji di laptop).
+{$SITE_ADDRESS::80} {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	# /admin/ Django sengaja tidak diteruskan; kelola akun lewat halaman admin web
+	# Host diganti "web" supaya Django tidak perlu tahu IP atau domain server (Caddy sudah memilih situs)
+	handle /api/* {
+		reverse_proxy web:8000 {
+			header_up Host web
+		}
+	}
+	handle /media/* {
+		reverse_proxy web:8000 {
+			header_up Host web
+		}
+	}
+	handle {
+		root * /srv/frontend
+		file_server
+	}
+}

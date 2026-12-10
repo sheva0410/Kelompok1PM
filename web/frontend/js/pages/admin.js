@@ -7,9 +7,6 @@
   UI.requireAuth(["Admin"]).then(function (u) {
     state.me = u;
     UI.navbar(u, "admin");
-    var sel = document.getElementById("scenSel");
-    sel.innerHTML = Api.mock.scenarios.map(function (n, i) { return '<option value="' + i + '"' + (i === Api.mock.getScenario() ? " selected" : "") + ">" + n + "</option>"; }).join("");
-    document.getElementById("simErr").checked = Api.mock.getSimError();
     load();
     loadAccounts();
   }, function () {});
@@ -66,7 +63,7 @@
   /* ---------- tabel node & R0 ---------- */
   function renderTable() {
     var cols = 7 + S.length;
-    var head = "<tr><th>Node</th><th>Lokasi</th><th>Posisi (m)</th><th>Status</th><th>R0 diukur</th>" + S.map(function (s) { return '<th class="num">' + s.n + "</th>"; }).join("") + "<th></th><th></th></tr>";
+    var head = "<tr><th>Node</th><th>Lokasi</th><th>Posisi (m)</th><th>Status</th><th>R0 dicatat</th>" + S.map(function (s) { return '<th class="num">' + s.n + "</th>"; }).join("") + "<th></th><th></th></tr>";
     var body = state.nodes.map(function (n) {
       var s = statusOf(n.id);
       var st = s.noData ? '<span class="pill lv-off">Belum ada data</span>' : '<span class="pill ' + (s.active ? "lv-0" : "lv-off") + '">' + (s.active ? "Aktif" : "Tidak aktif") + "</span>";
@@ -74,12 +71,13 @@
         ? '<form class="inline-edit" data-editform="' + n.id + '"><input type="text" value="' + UI.esc(n.nama) + '" aria-label="Lokasi ' + n.id + '" id="edit-' + n.id + '"><button class="btn primary" type="submit">Simpan</button><button class="btn" type="button" data-editno>Batal</button><p class="err" id="err-edit" hidden></p></form>'
         : UI.esc(n.nama);
       var r = '<tr><td class="mono"><b>' + n.id + "</b></td><td>" + loc + '</td><td class="mono">' + UI.num(n.x, 1) + " , " + UI.num(n.y, 1) + "</td><td>" + st + "</td>" +
-        '<td class="mono">' + (n.r0At ? UI.dateTime(n.r0At) : '<span class="muted">Belum diukur</span>') + "</td>" +
+        '<td class="mono">' + (n.r0At ? UI.dateTime(n.r0At) : '<span class="muted">Belum dicatat</span>') + "</td>" +
         (n.r0 ? n.r0.map(function (v) { return '<td class="num">' + UI.num(v, 1) + "</td>"; }).join("") : S.map(function () { return '<td class="num muted">–</td>'; }).join("")) +
-        '<td><button class="btn" type="button" data-r0="' + n.id + '">' + (n.r0 ? "Ukur ulang R0" : "Ukur R0") + "</button></td>" +
+        '<td><button class="btn" type="button" data-r0="' + n.id + '">' + (n.r0 ? "Ubah R0" : "Catat R0") + "</button></td>" +
         '<td><div class="row-btns nowrap"><button class="btn" type="button" data-edit="' + n.id + '">Ubah lokasi</button><button class="btn danger" type="button" data-del="' + n.id + '">Hapus</button></div></td></tr>';
-      if (state.confirmR0 === n.id) r += '<tr class="confirm"><td colspan="' + cols + '"><div class="confirm-bar plain"><span>Letakkan ' + n.id + " di udara bersih minimal 10 menit sebelum mengukur." + (n.r0 ? " Nilai R0 lama akan diganti." : "") + "</span>" +
-        '<button class="btn primary" type="button" data-r0ok="' + n.id + '">Ukur sekarang</button><button class="btn" type="button" data-cancel>Batal</button></div></td></tr>';
+      if (state.confirmR0 === n.id) r += '<tr class="confirm"><td colspan="' + cols + '"><div class="confirm-bar plain"><span>Salin sembilan nilai R0 (kΩ) dari Serial Monitor ESP32 ' + n.id + ", urutan MQ-2 sampai MQ-136, dipisah koma." + (n.r0 ? " Nilai lama akan diganti." : "") + "</span>" +
+        '<input type="text" id="r0v-' + n.id + '" aria-label="R0 ' + n.id + '" placeholder="9.8, 61.2, 20.4, 6.6, 10.1, 70.3, 9.6, 76.5, 34.8" value="' + (n.r0 ? n.r0.join(", ") : "") + '">' +
+        '<button class="btn primary" type="button" data-r0ok="' + n.id + '">Simpan R0</button><button class="btn" type="button" data-cancel>Batal</button></div></td></tr>';
       if (state.confirmDel === n.id) r += '<tr class="confirm"><td colspan="' + cols + '"><div class="confirm-bar plain"><span>Hapus ' + n.id + "? Posisi, nilai R0, dan histori node ini ikut terhapus dan tidak bisa dikembalikan.</span>" +
         '<button class="btn danger" type="button" data-delok="' + n.id + '">Hapus node</button><button class="btn" type="button" data-cancel>Batal</button></div></td></tr>';
       return r;
@@ -98,8 +96,10 @@
     else if (attr("data-cancel") !== null) { state.confirmR0 = state.confirmDel = null; renderTable(); }
     else if (attr("data-editno") !== null) { state.editing = null; renderTable(); }
     else if ((id = attr("data-r0ok")) !== null) {
+      var vals = document.getElementById("r0v-" + id).value.split(/[,;\s]+/).filter(Boolean).map(function (v) { return Number(v.replace(",", ".")); });
+      if (vals.length !== S.length || vals.some(function (v) { return !(v > 0); })) { UI.toast("Isi " + S.length + " angka R0 yang lebih dari 0, dipisah koma."); return; }
       t.closest("button").disabled = true;
-      Api.measureR0(id).then(function () { state.confirmR0 = null; UI.toast("R0 " + id + " disimpan. Firmware tidak perlu diprogram ulang."); load(); }, actionFail);
+      Api.saveR0(id, vals).then(function () { state.confirmR0 = null; UI.toast("R0 " + id + " dicatat."); load(); }, actionFail);
     }
     else if ((id = attr("data-delok")) !== null) {
       t.closest("button").disabled = true;
@@ -134,7 +134,7 @@
     Api.addNode({ id: document.getElementById("nId").value, nama: document.getElementById("nNama").value, x: numVal("nX"), y: numVal("nY") }).then(function (r) {
       btn.disabled = false; fieldErrors({}, ids);
       document.getElementById("nodeForm").reset(); document.getElementById("nId").value = "";
-      UI.toast("Node " + r.id + " terdaftar. Ukur R0 sebelum perangkat dipasang.");
+      UI.toast("Node " + r.id + " terdaftar. Catat R0 dari Serial Monitor setelah perangkat dikalibrasi.");
       load();
     }, function (err) {
       btn.disabled = false;
@@ -180,22 +180,5 @@
       if (UI.handleAuth(err)) return;
       if (err.fields) fieldErrors(err.fields, ids); else UI.toast("Gagal menyimpan akun: " + err.message);
     });
-  });
-
-  /* ---------- data contoh ---------- */
-  document.getElementById("btnScen").addEventListener("click", function () {
-    var i = +document.getElementById("scenSel").value;
-    Api.mock.setScenario(i);
-    UI.toast("Skenario \"" + Api.mock.scenarios[i] + "\" diterapkan.");
-    load();
-  });
-  document.getElementById("btnReset").addEventListener("click", function () {
-    document.getElementById("resetConfirm").innerHTML = '<div class="confirm-bar"><span>Semua akun baru, node baru, laporan, dan perubahan akan hilang, dan Anda akan keluar.</span><button class="btn danger" type="button" id="rsYes">Reset</button><button class="btn" type="button" id="rsNo">Batal</button></div>';
-    document.getElementById("rsNo").onclick = function () { document.getElementById("resetConfirm").innerHTML = ""; };
-    document.getElementById("rsYes").onclick = function () { Api.mock.reset(); location.href = "index.html"; };
-  });
-  document.getElementById("simErr").addEventListener("change", function () {
-    Api.mock.setSimError(this.checked);
-    location.reload();
   });
 })();

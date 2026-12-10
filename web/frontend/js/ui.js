@@ -5,7 +5,7 @@
   "use strict";
 
   var MIN = 60000;
-  var LV = ["Rendah", "Sedang", "Tinggi"];
+  var LV = ["Normal", "Sedang", "Tinggi"];
   var FELT = [
     { n: "Sedikit bau", d: "Tercium, tapi tidak mengganggu" },
     { n: "Cukup bau", d: "Mengganggu jika lama di dekat TPS" },
@@ -330,7 +330,7 @@
   var MAP_KEY = "smarttps_map_mode";
   function mapPref() { try { return localStorage.getItem(MAP_KEY) || "3d"; } catch (e) { return "3d"; } }
   function mapLegend() {
-    return '<div class="map-legend" aria-hidden="true"><span><i class="dot lv-0"></i>Rendah</span><span><i class="dot lv-1"></i>Sedang</span><span><i class="dot lv-2"></i>Tinggi</span><span><i class="dot lv-off"></i>Tidak aktif</span></div>';
+    return '<div class="map-legend" aria-hidden="true"><span><i class="dot lv-0"></i>Normal</span><span><i class="dot lv-1"></i>Sedang</span><span><i class="dot lv-2"></i>Tinggi</span><span><i class="dot lv-off"></i>Tidak aktif</span></div>';
   }
   /*
    * mountMap(host, nodes, { prefix, link, onSelect, selected, focus, autoRotate, compact, legend, toggle })
