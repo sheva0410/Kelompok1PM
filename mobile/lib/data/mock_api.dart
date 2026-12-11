@@ -347,7 +347,7 @@ class MockApi implements SmartTpsApi, MockControls {
   Future<CsvFile> exportCsv(String nodeId, DateTime from, DateTime to) async {
     final rows = await getReadings(nodeId, from, to);
     _needUser([Role.pengelola, Role.admin]);
-    const lv = ['rendah', 'sedang', 'tinggi'];
+    const lv = ['normal', 'sedang', 'tinggi'];
     final head = ['waktu', 'node', for (final s in sensors) s.key, 'suhu', 'kelembapan', 'tingkat_bau'];
     final lines = [
       for (final r in rows)
@@ -376,9 +376,7 @@ class MockApi implements SmartTpsApi, MockControls {
     final span = hours * 60;
     final now = DateTime.now().millisecondsSinceEpoch;
     DateTime at(int k) => DateTime.fromMillisecondsSinceEpoch(k * _min);
-    // UC-03: sebagian pengiriman gagal lalu dicoba ulang 1 menit kemudian
     AppNotification make(int ni, int k, int salt, {required String id, required String node, required int? level, required String jenis, required String pesan}) {
-      final retry = _h32(ni + 1, k, salt) < 0.15;
       return AppNotification(
         id: id,
         node: node,
@@ -386,9 +384,6 @@ class MockApi implements SmartTpsApi, MockControls {
         t: at(k),
         jenis: jenis,
         pesan: pesan,
-        attempts: retry ? 2 : 1,
-        failedAt: retry ? at(k) : null,
-        sentAt: retry ? at(k + 1) : at(k),
       );
     }
 
@@ -581,15 +576,14 @@ class MockApi implements SmartTpsApi, MockControls {
   }
 
   @override
-  Future<void> measureR0(String id) async {
+  Future<void> saveR0(String id, List<double> values) async {
     await _guard();
     _needUser([Role.admin]);
     final n = _node(id);
     if (n == null) throw const ApiException('Node tidak ditemukan.');
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final seed = now % 100000;
-    n.r0 = [for (var j = 0; j < 9; j++) _round1(_sensorR0[j] * (1 + 0.18 * (_h32(seed, j + 1, 3) - 0.5)))];
-    n.r0At = now;
+    if (values.length != 9 || values.any((v) => !(v > 0))) throw const ApiException('Isi 9 angka R0 (kOhm), semuanya lebih dari 0.');
+    n.r0 = [for (final v in values) _round1(v)];
+    n.r0At = DateTime.now().millisecondsSinceEpoch;
     await _save();
     await _delay(null);
   }

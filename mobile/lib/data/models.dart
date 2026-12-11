@@ -4,7 +4,7 @@
 library;
 
 /// Nama tingkat bau. Kode 0, 1, 2 sama dengan kolom `level` di backend.
-const levelNames = ['Rendah', 'Sedang', 'Tinggi'];
+const levelNames = ['Normal', 'Sedang', 'Tinggi'];
 
 enum Role {
   warga('Warga'),
@@ -212,6 +212,7 @@ class Report {
         by: j['by'] as String?,
         pelapor: j['pelapor'] as String,
         photo: j['photo'] as String?,
+        sensorLevel: j['sensorLevel'] as int?,
       );
 }
 
@@ -253,10 +254,7 @@ class AppNotification {
     required this.t,
     required this.jenis,
     required this.pesan,
-    this.kanal = 'n8n',
-    this.attempts = 1,
-    this.sentAt,
-    this.failedAt,
+    this.kanal = 'Dihitung dari data',
   });
   final String id;
   final String node;
@@ -267,13 +265,8 @@ class AppNotification {
   final String jenis;
   final String pesan;
 
-  /// Kanal pengirim notifikasi (tabel NOTIFICATION).
+  /// Sumber kejadian. Pengiriman ke Telegram dikelola Grafana di server.
   final String kanal;
-
-  /// 1 = langsung terkirim, 2 = gagal lalu dikirim ulang 1 menit kemudian (UC-03).
-  final int attempts;
-  final DateTime? sentAt;
-  final DateTime? failedAt;
 }
 
 /// Error dari API. Penanda sama dengan web: auth (401), forbidden (403), network.

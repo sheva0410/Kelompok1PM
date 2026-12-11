@@ -132,17 +132,40 @@ class _AdminPageState extends State<AdminPage> {
 
   /* ---------- node ---------- */
 
-  Future<void> _measureR0(NodeInfo n) async {
-    final ok = await _confirm(
-      n.r0 == null ? 'Ukur R0 ${n.id}?' : 'Ukur ulang R0 ${n.id}?',
-      'Letakkan ${n.id} di udara bersih minimal 10 menit sebelum mengukur.${n.r0 != null ? ' Nilai R0 lama akan diganti.' : ''}',
-      'Ukur sekarang',
-      danger: false,
+  Future<void> _editR0(NodeInfo n) async {
+    final input = TextEditingController(text: n.r0?.join(', ') ?? '');
+    final text = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(n.r0 == null ? 'Catat R0 ${n.id}' : 'Ubah R0 ${n.id}'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Salin sembilan nilai R0 (kΩ) dari Serial Monitor ESP32 ${n.id}, urutan MQ-2 sampai MQ-136, dipisah koma.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: input,
+              minLines: 2,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Nilai R0', hintText: '9.8, 61.2, 20.4, ...'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, input.text), child: const Text('Simpan R0')),
+        ],
+      ),
     );
-    if (!ok) return;
+    if (text == null || !mounted) return;
+    // Desimal ditulis dengan titik, seperti keluaran Serial Monitor; koma memisahkan nilai.
+    final values = text.split(RegExp(r'[,;\s]+')).where((v) => v.isNotEmpty).map((v) => double.tryParse(v) ?? 0).toList();
+    if (values.length != sensors.length || values.any((v) => v <= 0)) {
+      _toast('Isi ${sensors.length} angka R0 yang lebih dari 0, dipisah koma.');
+      return;
+    }
     try {
-      await api.measureR0(n.id);
-      _toast('R0 ${n.id} disimpan. Firmware tidak perlu diprogram ulang.');
+      await api.saveR0(n.id, values);
+      _toast('R0 ${n.id} dicatat.');
       _changed();
     } catch (e) {
       _fail(e);
@@ -202,7 +225,7 @@ class _AdminPageState extends State<AdminPage> {
           await Future.wait([_load(), _loadAccounts()]);
         },
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-          Text('Daftarkan node, atur posisinya di denah, ukur nilai udara bersih (R0), dan kelola akun.', style: TextStyle(color: pal.ink2, height: 1.45)),
+          Text('Daftarkan node, atur posisinya di denah, catat nilai udara bersih (R0), dan kelola akun.', style: TextStyle(color: pal.ink2, height: 1.45)),
 
           // Posisi node pada denah
           _Section(
@@ -258,7 +281,7 @@ class _AdminPageState extends State<AdminPage> {
                       _NodeCard(
                         node: n,
                         status: _status!.node(n.id),
-                        onR0: () => _measureR0(n),
+                        onR0: () => _editR0(n),
                         onEdit: () => _editNode(n),
                         onDelete: () => _deleteNode(n),
                       ),
@@ -392,7 +415,7 @@ class _NodeFormState extends State<_NodeForm> {
       _nama.clear();
       _x.text = '13';
       _y.text = '7,5';
-      messenger.showSnackBar(SnackBar(content: Text('Node $id terdaftar. Ukur R0 sebelum perangkat dipasang.')));
+      messenger.showSnackBar(SnackBar(content: Text('Node $id terdaftar. Catat R0 dari Serial Monitor setelah perangkat dikalibrasi.')));
       widget.onAdded();
     } catch (e) {
       if (handleAuthError(e) || !mounted) return;
@@ -558,7 +581,7 @@ class _NodeCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text('Posisi ${num1(n.x)} , ${num1(n.y)} m', style: mono),
           const SizedBox(height: 10),
-          Text(n.r0At == null ? 'R0 belum diukur' : 'R0 diukur ${dateTime(n.r0At!)}', style: TextStyle(color: n.r0At == null ? pal.ink3 : pal.ink2, fontSize: 13)),
+          Text(n.r0At == null ? 'R0 belum dicatat' : 'R0 dicatat ${dateTime(n.r0At!)}', style: TextStyle(color: n.r0At == null ? pal.ink3 : pal.ink2, fontSize: 13)),
           if (n.r0 != null) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
@@ -572,7 +595,7 @@ class _NodeCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 4, children: [
-            OutlinedButton(onPressed: onR0, child: Text(n.r0 == null ? 'Ukur R0' : 'Ukur ulang R0')),
+            OutlinedButton(onPressed: onR0, child: Text(n.r0 == null ? 'Catat R0' : 'Ubah R0')),
             TextButton(onPressed: onEdit, child: const Text('Ubah lokasi')),
             TextButton(style: TextButton.styleFrom(foregroundColor: pal.danger), onPressed: onDelete, child: const Text('Hapus')),
           ]),

@@ -1,12 +1,8 @@
-import 'mock_api.dart';
+import 'http_api.dart';
 import 'models.dart';
 
-/// Daftar fungsi yang dipakai halaman. Setiap fungsi meniru satu endpoint REST
-/// di proposal (Tabel 5.2), sama dengan `Api.*` di web/frontend/js/mock-api.js.
-///
-/// Saat backend siap, buat class baru (misalnya `HttpApi`) yang mengimplementasikan
-/// interface ini dengan package `http`, lalu ganti isi [api] di bawah.
-/// Halaman tidak perlu diubah.
+/// Daftar fungsi yang dipakai halaman, sesuai endpoint di web/backend/monitor/urls.py.
+/// Aplikasi memakai [HttpApi]; tes memakai `MockApi` (data contoh).
 ///
 /// Error validasi dilempar sebagai [ApiException] dengan `fields` berisi pesan per kolom.
 abstract interface class SmartTpsApi {
@@ -72,8 +68,8 @@ abstract interface class SmartTpsApi {
   /// PUT /api/nodes/{id}: posisi pada denah, dalam meter.
   Future<void> saveNodePositions(List<({String id, double x, double y})> list);
 
-  /// PUT /api/nodes/{id}/r0: ukur ulang nilai udara bersih (NFR-09).
-  Future<void> measureR0(String id);
+  /// PUT /api/nodes/{id}/r0: catat sembilan nilai R0 (kΩ) dari Serial Monitor ESP32 (NFR-09).
+  Future<void> saveR0(String id, List<double> values);
 
   /// DELETE /api/nodes/{id}/readings: hapus histori (admin).
   Future<void> deleteReadings(String id);
@@ -108,5 +104,5 @@ abstract interface class MockControls {
   set simError(bool on);
 }
 
-/// Satu-satunya tempat yang perlu diganti saat pindah ke backend sungguhan.
-final SmartTpsApi api = MockApi();
+/// Tes menggantinya dengan `MockApi()`.
+SmartTpsApi api = HttpApi();

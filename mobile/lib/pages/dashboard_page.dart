@@ -260,7 +260,7 @@ class _StatusCard extends StatelessWidget {
     return switch (st.level) {
       2 => '${st.worst.join(', ')} butuh tindakan. Tingkat bau tinggi di ${st.node(st.worst.first)!.nama.toLowerCase()}.',
       1 => 'Bau mulai terasa di ${st.worst.join(', ')}. Pantau tren dalam 15 menit ke depan.',
-      0 => 'Semua node aktif mencatat tingkat bau rendah.',
+      0 => 'Semua node aktif mencatat tingkat bau normal.',
       _ => 'Tidak ada node yang mengirim data.',
     };
   }
@@ -294,7 +294,7 @@ class _StatusCard extends StatelessWidget {
             Row(children: [
               _Count(status.counts[2], 'tinggi', pal.lv2),
               _Count(status.counts[1], 'sedang', pal.lv1),
-              _Count(status.counts[0], 'rendah', pal.lv0),
+              _Count(status.counts[0], 'normal', pal.lv0),
               _Count(status.offline, 'nonaktif', pal.off),
             ]),
             for (final n in notifs.take(2)) ...[
