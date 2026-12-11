@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/api.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
@@ -126,6 +127,8 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterPage())),
                   child: const Text('Belum punya akun? Daftar sebagai warga'),
                 ),
+                // Akun contoh hanya ada pada data contoh, bukan di server.
+                if (api is MockControls) ...[
                 const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -143,6 +146,7 @@ class _LoginPageState extends State<LoginPage> {
                     ]),
                   ]),
                 ),
+                ],
               ]),
             ),
           ),

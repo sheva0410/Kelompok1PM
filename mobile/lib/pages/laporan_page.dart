@@ -157,6 +157,9 @@ class _LaporanPageState extends State<LaporanPage> {
   }
 }
 
+/// Foto dari server berupa URL; di data contoh berupa path file di HP.
+ImageProvider _photo(String p) => p.startsWith('http') ? NetworkImage(p) : FileImage(File(p));
+
 /// Satu laporan dengan semua kolom tabel di web.
 class _ReportCard extends StatelessWidget {
   const _ReportCard({required this.report, required this.busy, required this.onStatus, this.onNode});
@@ -170,10 +173,10 @@ class _ReportCard extends StatelessWidget {
         builder: (c) => Dialog(
           clipBehavior: Clip.antiAlias,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.file(
-              File(report.photo!),
+            Image(
+              image: _photo(report.photo!),
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(24), child: Text('Foto tidak tersedia di perangkat ini.')),
+              errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(24), child: Text('Foto tidak bisa dimuat.')),
             ),
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup')),
           ]),
@@ -227,8 +230,8 @@ class _ReportCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: Image.file(
-                    File(r.photo!),
+                  child: Image(
+                    image: _photo(r.photo!),
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,

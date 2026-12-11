@@ -2,7 +2,7 @@
 
 Aplikasi Flutter untuk SMART-TPS. Tampilan dan alurnya mengikuti frontend web (`web/frontend`): warna, huruf, denah, dan kartu node sama.
 
-Saat ini semua data masih **data contoh** dari `lib/data/mock_api.dart`, belum terhubung ke backend.
+Aplikasi tersambung ke backend Django di `https://smarttps.duckdns.org` (`lib/data/http_api.dart`). Alamat lain: tambahkan `--dart-define=API_URL=https://alamat.lain` saat build. `lib/data/mock_api.dart` (data contoh) dipakai oleh tes.
 
 ## Menjalankan
 
@@ -24,7 +24,7 @@ Hasilnya ada di `build/app/outputs/flutter-apk/app-release.apk`.
 
 Aplikasi iOS hanya bisa di-build dari Mac dengan Xcode.
 
-Akun contoh:
+Akun contoh (hanya untuk data contoh di tes; di server pakai akun dari administrator atau daftar sebagai warga):
 
 | Username | Password | Peran |
 |---|---|---|
@@ -62,7 +62,7 @@ Ekspor CSV memakai menu bagikan HP (simpan ke Files/Drive, kirim lewat WhatsApp,
 
 Yang tidak dibawa dari web: denah 3D (aplikasi memakai denah 2D) dan pita "koneksi internet terputus" (aplikasi menampilkan kotak error dengan tombol Coba lagi).
 
-Catatan data contoh: node, akun baru, laporan, R0, dan jawaban SUS hanya tersimpan di HP itu sendiri. Foto laporan disimpan sebagai path file di HP; setelah tersambung ke backend, foto diunggah ke server.
+Foto laporan diunggah ke server. Panel "Data contoh" hanya muncul bila memakai `MockApi`.
 
 ## Struktur
 
@@ -87,16 +87,9 @@ lib/
 
 Flutter 3.50 memindahkan widget Material ke package `material_ui`, jadi file memakai `import 'package:material_ui/material_ui.dart';`, bukan `package:flutter/material.dart`.
 
-## Menghubungkan ke backend
+## Backend
 
-Halaman hanya memanggil fungsi di `SmartTpsApi` (`lib/data/api.dart`). Saat endpoint backend siap:
-
-1. Tambah package `http`: `flutter pub add http`.
-2. Buat `lib/data/http_api.dart` berisi class `HttpApi implements SmartTpsApi`. Setiap fungsi memanggil endpoint yang tertulis di komentarnya, dengan header `Authorization: Token <token>`.
-3. Sesuaikan nama field di `fromJson` (`models.dart`). Contoh: backend memakai `node_id`, `pos_x`, `waktu`, `tingkat_dirasakan`, `description`.
-4. Ganti `final SmartTpsApi api = MockApi();` menjadi `HttpApi(...)`.
-
-Syarat dari backend: bisa diakses dari internet (bukan `localhost`), memakai HTTPS, dan login memakai token.
+Semua halaman memanggil `api` (`lib/data/api.dart`). Isinya `HttpApi`, padanan `web/frontend/js/api.js`; endpoint ada di `web/backend/monitor/urls.py`.
 
 ## Uji
 

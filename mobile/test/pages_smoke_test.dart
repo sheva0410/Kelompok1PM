@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_tps/data/api.dart';
+import 'package:smart_tps/data/mock_api.dart';
 import 'package:smart_tps/data/models.dart';
 import 'package:smart_tps/app_state.dart';
 import 'package:smart_tps/pages/admin_page.dart';
@@ -23,6 +24,7 @@ import 'package:smart_tps/theme/app_theme.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    api = MockApi();
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
     // Muat huruf dari assets/fonts sekali di awal, supaya pemuatan huruf tidak

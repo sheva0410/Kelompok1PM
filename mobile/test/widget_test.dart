@@ -108,7 +108,7 @@ void main() {
     expect(st.nodes, hasLength(5));
     expect(st.node('N5')!.noData, isTrue);
     expect(await api.getReadings('N5', DateTime.now().subtract(const Duration(hours: 1)), DateTime.now()), isEmpty);
-    await api.measureR0('N5');
+    await api.saveR0('N5', List.filled(9, 10.0));
     expect((await api.getNodes()).last.r0, hasLength(9));
     await api.deleteNode('N5');
     expect((await api.getStatus()).nodes, hasLength(4));

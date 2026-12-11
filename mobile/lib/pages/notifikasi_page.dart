@@ -15,7 +15,7 @@ import '../widgets/states.dart';
 import 'node_page.dart';
 
 /// Riwayat notifikasi untuk pengelola dan admin, mengikuti web/frontend/notifikasi.html:
-/// ringkasan, saring jenis / rentang / node, 10 per halaman, kanal dan status kirim.
+/// ringkasan, saring jenis / rentang / node, 10 per halaman.
 class NotifikasiPage extends StatefulWidget {
   const NotifikasiPage({super.key});
 
@@ -114,7 +114,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
         onRefresh: () => _load(quiet: true),
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
           Text(
-            'Peringatan yang dikirim otomatis lewat n8n saat node berstatus Tinggi 3 kali berturut-turut atau berhenti mengirim data.',
+            'Kejadian yang memicu peringatan: node berstatus Tinggi 3 kali berturut-turut atau berhenti mengirim data. Daftar ini dihitung dari data sensor.',
             style: TextStyle(color: pal.ink2, height: 1.45),
           ),
           const SizedBox(height: 14),
@@ -127,10 +127,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
               crossAxisSpacing: 8,
               childAspectRatio: 2.6,
               children: [
-                _Stat(all.length, 'notifikasi terkirim', null),
+                _Stat(all.length, 'kejadian', null),
                 _Stat(all.where((n) => n.jenis == 'tinggi').length, 'tingkat tinggi', pal.lv2),
                 _Stat(all.where((n) => n.jenis == 'offline').length, 'node tidak aktif', pal.off),
-                _Stat(all.where((n) => n.attempts > 1).length, 'perlu kirim ulang', pal.lv1),
               ],
             ),
           const SizedBox(height: 14),
@@ -232,7 +231,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// Satu notifikasi: waktu, jenis, node, pesan, kanal, status kirim.
+/// Satu notifikasi: waktu, jenis, node, pesan, sumber.
 class _NotifTile extends StatelessWidget {
   const _NotifTile({required this.n, required this.long, required this.onNode});
   final AppNotification n;
@@ -243,7 +242,6 @@ class _NotifTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     final mono = AppFonts.mono(size: 12, color: pal.ink3);
-    final retry = n.attempts > 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: pal.rule2))),
@@ -259,18 +257,7 @@ class _NotifTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text(n.pesan, style: TextStyle(color: pal.ink)),
         const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('via ${n.kanal}', style: mono),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: retry ? pal.lv1.soft : pal.lv0.soft, borderRadius: BorderRadius.circular(6)),
-            child: Text(retry ? 'Terkirim, percobaan ke-2' : 'Terkirim', style: TextStyle(color: retry ? pal.lv1.ink : pal.lv0.ink, fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-          Text(
-            retry ? 'Gagal ${hhmm(n.failedAt!)} · dikirim ulang ${hhmm(n.sentAt!)}' : (n.sentAt == null ? '' : hhmm(n.sentAt!)),
-            style: mono,
-          ),
-        ]),
+        Text('Sumber: ${n.kanal}', style: mono),
       ]),
     );
   }

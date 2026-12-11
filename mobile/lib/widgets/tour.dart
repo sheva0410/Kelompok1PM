@@ -15,7 +15,7 @@ Future<void> resetTour(User u) async => (await SharedPreferences.getInstance()).
 
 List<({String title, String text, IconData icon})> _steps(User u) => u.role == Role.warga
     ? const [
-        (icon: Icons.sensors, title: 'Kondisi bau sekarang', text: 'Kotak berwarna di Beranda menunjukkan kondisi bau di TPS saat ini. Hijau berarti rendah, kuning sedang, merah tinggi. Data diperbarui tiap menit.'),
+        (icon: Icons.sensors, title: 'Kondisi bau sekarang', text: 'Kotak berwarna di Beranda menunjukkan kondisi bau di TPS saat ini. Hijau berarti normal, kuning sedang, merah tinggi. Data diperbarui tiap menit.'),
         (icon: Icons.map_outlined, title: 'Denah TPS', text: 'Ada empat titik pemantau di sekitar TPS. Ketuk titik pada denah untuk melihat detailnya.'),
         (icon: Icons.campaign_outlined, title: 'Laporkan bau', text: 'Mencium bau menyengat? Buka menu Laporkan bau, pilih seberapa bau, lalu ceritakan singkat. Laporan langsung masuk ke pengelola TPS.'),
         (icon: Icons.fact_check_outlined, title: 'Pantau laporan Anda', text: 'Laporan yang Anda kirim muncul di Beranda dan di menu Laporkan bau beserta statusnya: Baru, Diproses, atau Selesai.'),
