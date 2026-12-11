@@ -1,6 +1,6 @@
 # Edge SMART-TPS (Pi)
 
-Compose untuk sisi *edge* pada arsitektur Pi-lab v2. Saat ini sampai **tahap 6**: Mosquitto lokal dengan *bridge* TLS ke EMQX di *cloud*, model-ai yang menentukan tingkat bau dengan K-Means (ONNX), dan penyimpanan lokal (Node-RED + PostgreSQL).
+Compose untuk sisi *edge* pada arsitektur Pi-lab v2. Saat ini sampai **tahap 8**: Mosquitto lokal dengan *bridge* TLS ke EMQX di *cloud*, model-ai yang menentukan tingkat bau dengan K-Means (ONNX) dan memasang model baru yang disetujui dari *cloud*, serta penyimpanan lokal (Node-RED + PostgreSQL).
 
 | *Service* | *Image* | Port | Fungsi |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ docker compose up -d
 docker compose logs mosquitto     # harus ada "Connecting bridge cloud"
 ```
 
-Di Pi asli: salin `ca.crt` dari *cloud* ke `edge/certs/`, lalu isi `edge/.env` dengan `BRIDGE_PASSWORD` (akun `pi-bridge`), `CLOUD_HOST` (alamat VPS), dan `POSTGRES_PASSWORD` (acak, untuk PostgreSQL lokal). Alamat VPS juga harus ada di sertifikat EMQX (`EXTRA_SAN` saat menjalankan `setup.sh`).
+Di Pi asli: salin `ca.crt` dari *cloud* ke `edge/certs/`, lalu isi `edge/.env` dengan `BRIDGE_PASSWORD` (akun `pi-bridge`), `CLOUD_HOST` (alamat VPS), `MODEL_SIGNING_KEY` (sama dengan di `cloud/.env`), dan `POSTGRES_PASSWORD` (acak, untuk PostgreSQL lokal). Alamat VPS juga harus ada di sertifikat EMQX (`EXTRA_SAN` saat menjalankan `setup.sh`).
 
 ## *Bridge* ke *cloud*
 
@@ -29,6 +29,7 @@ Di Pi asli: salin `ca.crt` dari *cloud* ke `edge/certs/`, lalu isi `edge/.env` d
 | `smarttps/+/data` | Pi ke *cloud* | 1 |
 | `smarttps/+/status` | Pi ke *cloud* | 1 |
 | `smarttps/+/level` | Pi ke *cloud* (hasil model AI) | 1 |
+| `smarttps/ack/#` | Pi ke *cloud* (hasil pemasangan model) | 1 |
 | `smarttps/cmd/#` | *cloud* ke Pi (perintah model) | 1 |
 
 - TLS ke port 8883, sertifikat EMQX diperiksa dengan `ca.crt` (`bridge_insecure false`).
@@ -45,6 +46,22 @@ smarttps/<node>/level   {"node": "N1", "seq": 123, "level": 2, "model_ver": "kme
 ```
 
 Level 0 Normal, 1 Sedang, 2 Tinggi. Pesan ini ikut *bridge* ke *cloud*, lalu Node-RED mengisi kolom `level` dan `model_ver` pada reading dengan `node` dan `seq` yang sama. Pesan tanpa suhu atau kelembapan (DHT22 gagal baca) tidak diberi level. Sesi MQTT model-ai persisten, jadi pesan yang masuk saat model-ai mati diproses setelah ia hidup lagi.
+
+### Model baru dari *cloud* (tahap 8)
+
+model-ai juga berlangganan `smarttps/cmd/model`. Pesan ini dikirim model-manager di *cloud* setelah model disetujui lewat Telegram, berisi versi, sha256, tanda tangan HMAC-SHA256, dan ONNX (base64). Model baru dipasang hanya bila:
+
+1. sha256 cocok dengan isi ONNX,
+2. tanda tangan cocok dengan `MODEL_SIGNING_KEY` di `.env` (kosong = semua model baru ditolak),
+3. model bisa dimuat dan menjalankan satu prediksi.
+
+Bila salah satu gagal, model lama tetap dipakai. Hasilnya dikirim ke `smarttps/ack/model`, misalnya `{"edge": "pi-tps-1", "version": "kmeans-...", "ok": true, "active": "kmeans-..."}`, lalu muncul di Telegram. Model terpasang disimpan di volume `model_data` (`/models/model.onnx`), jadi tetap dipakai setelah *restart*; tanpa file itu model-ai memakai `kmeans.onnx` bawaan. Pesan perintah bersifat *retained*: Pi yang baru dipasang langsung menerima model terakhir yang disetujui, dan versi yang sudah pernah dicoba tidak dipasang ulang.
+
+Uji pemasang model: `docker compose run --rm --no-deps model-ai python test_app.py`.
+
+`MODEL_SIGNING_KEY` harus sama dengan di `cloud/.env`. Di Pi asli, salin nilainya dari server ke `edge/.env`, lalu `docker compose up -d --build model-ai mosquitto` (Mosquitto perlu dimuat ulang untuk topik `smarttps/ack/#`).
+
+### Pembuatan `kmeans.onnx`
 
 `kmeans.onnx` dibuat dari model di `web/backend/monitor/ml_models` dengan `model-ai/export_onnx.py` (cara menjalankan ada di awal file). Fungsi di file yang sama juga dipakai latih ulang di *cloud* (`cloud/retrain`). Cara menyusun masukan dari pesan (`["log", "mq135"]`, `["raw", "suhu"]`, dan seterusnya), peta cluster ke level, dan versi model disimpan di metadata ONNX, jadi `app.py` tidak perlu diubah bila fitur model berubah. Versinya sama dengan di Django (`kmeans-` + 8 karakter SHA-256 file model). Skrip itu juga memeriksa bahwa ONNX memilih cluster yang sama dengan scikit-learn.
 
