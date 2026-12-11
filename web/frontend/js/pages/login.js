@@ -5,14 +5,6 @@
 
   var form = document.getElementById("loginForm"), btn = document.getElementById("btnLogin"), err = document.getElementById("loginErr");
 
-  document.querySelectorAll(".demo-list [data-u]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      document.getElementById("username").value = b.getAttribute("data-u");
-      document.getElementById("password").value = b.getAttribute("data-p");
-      err.hidden = true;
-    });
-  });
-
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var u = document.getElementById("username").value, p = document.getElementById("password").value;

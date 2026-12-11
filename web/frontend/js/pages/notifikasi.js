@@ -35,28 +35,23 @@
     var all = state.all;
     var tinggi = all.filter(function (n) { return n.jenis === "tinggi"; }).length;
     var offline = all.filter(function (n) { return n.jenis === "offline"; }).length;
-    var retry = all.filter(function (n) { return n.attempts > 1; }).length;
     document.getElementById("stats").innerHTML =
-      stat(all.length, "notifikasi terkirim", "") + stat(tinggi, "tingkat tinggi", "lv-2") + stat(offline, "node tidak aktif", "lv-off") + stat(retry, "perlu kirim ulang", "lv-1");
+      stat(all.length, "kejadian", "") + stat(tinggi, "tingkat tinggi", "lv-2") + stat(offline, "node tidak aktif", "lv-off");
 
     var list = filtered(), pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
     state.page = Math.min(state.page, pages);
     var view = list.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
     var long = state.hours > 24;
     document.getElementById("notifTable").innerHTML = view.length
-      ? '<table class="rtable"><thead><tr><th>Waktu</th><th>Jenis</th><th>Node</th><th>Pesan</th><th>Kanal</th><th>Status kirim</th></tr></thead><tbody>' +
+      ? '<table class="rtable"><thead><tr><th>Waktu</th><th>Jenis</th><th>Node</th><th>Pesan</th><th>Sumber</th></tr></thead><tbody>' +
         view.map(function (n) {
           var kind = n.jenis === "tinggi" ? '<span class="pill lv-2">Tingkat tinggi</span>' : '<span class="pill lv-off">Node tidak aktif</span>';
-          var sent = n.attempts > 1
-            ? '<span class="st st-diproses">Terkirim, percobaan ke-2</span><div class="muted small">Gagal ' + UI.time(n.failedAt) + " · dikirim ulang " + UI.time(n.sentAt) + "</div>"
-            : '<span class="st st-ok">Terkirim</span><div class="muted small">' + UI.time(n.sentAt) + "</div>";
           return "<tr>" +
             '<td data-l="Waktu" class="mono">' + (long ? UI.dateTime(n.t) : UI.time(n.t)) + "</td>" +
             '<td data-l="Jenis">' + kind + "</td>" +
             '<td data-l="Node" class="mono"><a href="node.html?id=' + n.node + '">' + n.node + "</a></td>" +
             '<td data-l="Pesan" class="desc">' + UI.esc(n.pesan) + "</td>" +
-            '<td data-l="Kanal" class="mono">' + UI.esc(n.kanal) + "</td>" +
-            '<td data-l="Status kirim">' + sent + "</td></tr>";
+            '<td data-l="Sumber" class="mono">' + UI.esc(n.kanal) + "</td></tr>";
         }).join("") + "</tbody></table>"
       : '<div class="state-box"><b>Tidak ada notifikasi</b><p>Tidak ada notifikasi ' + (state.type === "tinggi" ? "tingkat tinggi " : state.type === "offline" ? "node tidak aktif " : "") + (state.node ? "untuk " + state.node + " " : "") + "dalam " + hoursText() + " terakhir.</p></div>";
 

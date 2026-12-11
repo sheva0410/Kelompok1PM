@@ -139,4 +139,15 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 100,
+    'EXCEPTION_HANDLER': 'monitor.api.api_exception_handler',
+    # batas percobaan login dan daftar per alamat IP
+    'DEFAULT_THROTTLE_RATES': {'auth': '20/min'},
 }
+
+# Di belakang Caddy: percayai header penerusan dari proxy itu (skema HTTPS dan IP asli untuk batas login)
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    REST_FRAMEWORK['NUM_PROXIES'] = 1
+
+# Foto laporan dikirim sebagai data URL di JSON (maksimal 2 MB gambar, sekitar 2,7 MB setelah base64)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024

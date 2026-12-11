@@ -7,3 +7,4 @@ paho-mqtt==2.2.0
 scikit-learn==1.9.1
 joblib==1.5.2
 numpy==2.5.4
+gunicorn==23.0.0

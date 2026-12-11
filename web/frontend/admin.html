@@ -34,16 +34,6 @@
           <button class="btn primary" type="submit" id="btnAddNode">Daftarkan node</button>
         </form>
       </section>
-      <section class="panel">
-        <div class="ph"><h2>Data contoh</h2><span class="sub">khusus mockup</span></div>
-        <div class="pb stack-sm">
-          <div class="fld"><label for="scenSel">Skenario data sensor</label><select id="scenSel"></select></div>
-          <p class="hint">Mengganti skenario membuat ulang data sensor dan laporan contoh. Akun tetap disimpan.</p>
-          <div class="row-btns"><button class="btn" type="button" id="btnScen">Terapkan skenario</button><button class="btn danger" type="button" id="btnReset">Reset semua data contoh</button></div>
-          <div id="resetConfirm"></div>
-          <label class="check"><input type="checkbox" id="simErr"> <span><b>Simulasikan server tidak merespons</b><small>Untuk menguji tampilan error dan tombol "Coba lagi". Berlaku sampai tab ditutup atau dimatikan dari pita merah di atas.</small></span></label>
-        </div>
-      </section>
     </div>
   </div>
   <section class="panel">
@@ -64,7 +54,8 @@
     <div class="tbl-wrap flush" id="accTable"></div>
   </section>
 </main>
-<script src="js/mock-api.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/pages/admin.js"></script>
 </body>
