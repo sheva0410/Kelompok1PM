@@ -1,6 +1,6 @@
 # Cloud SMART-TPS: gerbang MQTT (EMQX), Node-RED (pemroses data), PostgreSQL (data panas),
 # MinIO (data mentah), Grafana (dashboard dan alert Telegram), MLflow dan latih ulang model,
-# serta web (Django + dashboard web, lewat Caddy).
+# web (Django + dashboard web, lewat Caddy), dan model-manager (persetujuan model lewat Telegram).
 # Jalankan dari Ubuntu (WSL) atau VPS: docker compose up -d
 name: smarttps-cloud
 
@@ -38,6 +38,7 @@ services:
       - emqx_data:/opt/emqx/data
       - ./certs:/opt/emqx/etc/smarttps/certs:ro
       - ./emqx/accounts.csv:/opt/emqx/etc/smarttps/accounts.csv:ro
+      - ./emqx/acl.conf:/opt/emqx/etc/acl.conf:ro   # tahap 8: hanya model-manager boleh kirim perintah model
     healthcheck:
       test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
       interval: 10s
@@ -191,6 +192,22 @@ services:
       RETRAIN_DAYS: ${RETRAIN_DAYS:-30}
       RETRAIN_MIN_SAMPLES: ${RETRAIN_MIN_SAMPLES:-1000}
     depends_on: [mlflow, minio]
+
+  model-manager:
+    build: ./model-manager
+    image: smarttps-model-manager:1
+    restart: unless-stopped
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MQTT_PASSWORD: ${MODEL_MANAGER_PASSWORD:?isi MODEL_MANAGER_PASSWORD di .env (jalankan setup.sh)}
+      MODEL_SIGNING_KEY: ${MODEL_SIGNING_KEY:?isi MODEL_SIGNING_KEY di .env (jalankan setup.sh)}
+      # bot yang sama dengan alert Grafana; tanpa keduanya model-manager diam (tidak aktif)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_API: ${TELEGRAM_API:-https://api.telegram.org}
+    depends_on:
+      emqx: { condition: service_healthy }
+      mlflow: { condition: service_started }
 
 volumes:
   mlflow_data:

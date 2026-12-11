@@ -32,6 +32,11 @@ services:
     build: ./model-ai
     image: smarttps-model-ai:1
     restart: unless-stopped
+    environment:
+      # tanda tangan model dari cloud (tahap 8); kosong = model baru ditolak
+      MODEL_SIGNING_KEY: ${MODEL_SIGNING_KEY:-}
+    volumes:
+      - model_data:/models   # model terpasang dari cloud, tetap dipakai setelah restart
     depends_on: [mosquitto]
 
   serial-bridge:
@@ -85,3 +90,4 @@ services:
 volumes:
   pg_data:
   mosquitto_data:
+  model_data:

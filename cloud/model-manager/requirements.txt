@@ -1,0 +1,2 @@
+mlflow-skinny==3.18.0
+paho-mqtt==2.2.0
