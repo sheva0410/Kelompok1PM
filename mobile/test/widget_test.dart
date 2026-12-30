@@ -15,11 +15,10 @@ void main() {
     final api = MockApi();
     await api.login('pengelola', 'pengelola123');
     final st = await api.getStatus();
-    expect(st.nodes, hasLength(4));
+    expect(st.nodes, hasLength(1));
     final active = st.nodes.where((n) => n.active);
     expect(st.level, active.map((n) => n.level!).reduce((a, b) => a > b ? a : b));
-    // Skenario contoh: N3 terputus 9 menit lalu
-    expect(st.node('N3')!.active, isFalse);
+    expect(st.node('N1')!.active, isTrue);
   });
 
   test('warga hanya melihat laporannya sendiri', () async {
@@ -51,7 +50,7 @@ void main() {
     final api = MockApi();
     await api.login('warga', 'warga123');
     await expectLater(api.createReport(felt: 1, text: 'pendek'), throwsA(isA<ApiException>()));
-    final rep = await api.createReport(felt: 2, node: 'N2', text: 'Bau menyengat dari arah gerbang sejak pagi.');
+    final rep = await api.createReport(felt: 2, node: 'N1', text: 'Bau menyengat dari arah gerbang sejak pagi.');
     expect(rep.status, ReportStatus.baru);
     await expectLater(api.updateReport(rep.id, ReportStatus.selesai), throwsA(isA<ApiException>().having((e) => e.forbidden, 'forbidden', isTrue)));
 
@@ -105,13 +104,13 @@ void main() {
     await expectLater(api.addNode(id: 'X1', nama: 'ab', x: 30, y: 2), throwsA(isA<ApiException>().having((e) => e.fields.keys.toSet(), 'fields', {'id', 'nama', 'x'})));
     await api.addNode(id: 'n5', nama: 'Sisi utara, dekat pintu samping', x: 13, y: 1.5);
     final st = await api.getStatus();
-    expect(st.nodes, hasLength(5));
+    expect(st.nodes, hasLength(2));
     expect(st.node('N5')!.noData, isTrue);
     expect(await api.getReadings('N5', DateTime.now().subtract(const Duration(hours: 1)), DateTime.now()), isEmpty);
     await api.saveR0('N5', List.filled(9, 10.0));
     expect((await api.getNodes()).last.r0, hasLength(9));
     await api.deleteNode('N5');
-    expect((await api.getStatus()).nodes, hasLength(4));
+    expect((await api.getStatus()).nodes, hasLength(1));
   });
 
   test('posisi node, hapus histori, ekspor CSV', () async {
@@ -127,7 +126,7 @@ void main() {
     expect(await api.getReadings('N1', from, to), isEmpty);
     // Warga tidak boleh mengekspor
     await api.login('warga', 'warga123');
-    await expectLater(api.exportCsv('N2', from, to), throwsA(isA<ApiException>()));
+    await expectLater(api.exportCsv('N1', from, to), throwsA(isA<ApiException>()));
   });
 
   test('admin tambah dan hapus akun; akun sendiri tidak bisa dihapus', () async {
@@ -146,7 +145,7 @@ void main() {
     api.simError = true;
     await expectLater(api.getStatus(), throwsA(isA<ApiException>().having((e) => e.network, 'network', isTrue)));
     api.simError = false;
-    expect((await api.getStatus()).nodes, hasLength(4));
+    expect((await api.getStatus()).nodes, hasLength(1));
   });
 
   test('ganti skenario mempertahankan akun', () async {

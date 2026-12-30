@@ -116,7 +116,7 @@ void main() {
   testWidgets('detail node', (t) async {
     await login(t, 'pengelola', 'pengelola123');
     final st = (await t.runAsync(() => api.getStatus()))!;
-    await open(t, NodePage(node: st.node('N2')!));
+    await open(t, NodePage(node: st.node('N1')!));
     await t.tap(find.text('24 jam'));
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(seconds: 1));

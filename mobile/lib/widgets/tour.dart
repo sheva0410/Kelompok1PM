@@ -16,12 +16,12 @@ Future<void> resetTour(User u) async => (await SharedPreferences.getInstance()).
 List<({String title, String text, IconData icon})> _steps(User u) => u.role == Role.warga
     ? const [
         (icon: Icons.sensors, title: 'Kondisi bau sekarang', text: 'Kotak berwarna di Beranda menunjukkan kondisi bau di TPS saat ini. Hijau berarti normal, kuning sedang, merah tinggi. Data diperbarui tiap menit.'),
-        (icon: Icons.map_outlined, title: 'Denah TPS', text: 'Ada empat titik pemantau di sekitar TPS. Ketuk titik pada denah untuk melihat detailnya.'),
+        (icon: Icons.map_outlined, title: 'Denah TPS', text: 'Ada satu titik pemantau di TPS. Ketuk titik pada denah untuk melihat detailnya.'),
         (icon: Icons.campaign_outlined, title: 'Laporkan bau', text: 'Mencium bau menyengat? Buka menu Laporkan bau, pilih seberapa bau, lalu ceritakan singkat. Laporan langsung masuk ke pengelola TPS.'),
         (icon: Icons.fact_check_outlined, title: 'Pantau laporan Anda', text: 'Laporan yang Anda kirim muncul di Beranda dan di menu Laporkan bau beserta statusnya: Baru, Diproses, atau Selesai.'),
       ]
     : [
-        const (icon: Icons.sensors, title: 'Status TPS', text: 'Status TPS diambil dari node aktif yang tingkat baunya paling tinggi. Di bawahnya ada jumlah node per tingkat dan notifikasi terbaru.'),
+        const (icon: Icons.sensors, title: 'Status TPS', text: 'Kotak ini menunjukkan tingkat bau TPS dari node yang memantaunya. Di bawahnya ada jumlah node per tingkat dan notifikasi terbaru.'),
         const (icon: Icons.map_outlined, title: 'Denah TPS', text: 'Denah menunjukkan posisi setiap node. Ketuk node untuk membuka detailnya.'),
         const (icon: Icons.show_chart, title: 'Kondisi tiap node', text: 'Setiap kartu menunjukkan tingkat bau, tren 15 pembacaan terakhir, suhu, kelembapan, dan grafik 60 menit. Ketuk kartu untuk melihat riwayat dan mengekspor CSV.'),
         (

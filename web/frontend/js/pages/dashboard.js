@@ -17,7 +17,7 @@
   function showSkeleton() {
     document.getElementById("statusSlot").innerHTML = '<div class="glass tps-card"><div class="pad-skel">' + UI.skel(110, "dark") + UI.skel(20, "dark") + UI.skel(64, "dark") + UI.skel(44, "dark") + "</div></div>";
     document.getElementById("map").innerHTML = '<div class="map-skel">' + UI.skel(420, "dark") + "</div>";
-    document.getElementById("cards").innerHTML = [0, 1, 2, 3].map(function () { return '<div class="ncard">' + UI.skel(18) + UI.skel(34) + UI.skel(54) + "</div>"; }).join("");
+    document.getElementById("cards").innerHTML = [0].map(function () { return '<div class="ncard">' + UI.skel(18) + UI.skel(34) + UI.skel(54) + "</div>"; }).join("");
     document.getElementById("reports").innerHTML = "<li>" + UI.skel(60) + "</li>";
   }
   function showError(err) {
@@ -68,7 +68,7 @@
     var warga = user.role === "Warga";
     page.innerHTML =
       '<section class="deck"><div class="wrap deck-inner">' +
-        '<div class="page-head"><p class="eyebrow">TPS Terminal Rajabasa · 4 node · 9 sensor gas</p>' +
+        '<div class="page-head"><p class="eyebrow">TPS Terminal Rajabasa · 1 node · 9 sensor gas</p>' +
           "<h1>" + (warga ? "Halo, " + UI.esc(user.username) : "Dashboard pemantauan") + "</h1>" +
           "<p>Diperbarui <span data-ago></span> · otomatis tiap 60 detik</p></div>" +
         '<div class="deck-grid"><div id="statusSlot"></div><div id="map"></div></div>' +
@@ -101,7 +101,7 @@
           (notifs.length ? '<div class="tps-alerts">' + notifs.slice(0, 2).map(function (n) {
             return '<div class="al ' + UI.lvCls(n.level, n.level != null) + '"><time>' + UI.time(n.t) + "</time><span>" + UI.esc(n.pesan) + "</span></div>";
           }).join("") + "</div>" : "") +
-          '<div class="tps-foot"><span class="live-dot"></span><span>Status TPS = node aktif dengan tingkat bau tertinggi</span><a class="tps-more" href="notifikasi.html">Semua notifikasi</a></div>' +
+          '<div class="tps-foot"><span>Satu node memantau satu TPS</span><a class="tps-more" href="notifikasi.html">Semua notifikasi</a></div>' +
         "</div></aside>";
     var baru = reports.filter(function (r) { return r.status === "baru"; }).length;
     document.getElementById("repSub").textContent = baru + " baru";
@@ -156,11 +156,11 @@
   function startTour() {
     var steps = user.role === "Warga" ? [
       { sel: "#statusSlot", title: "Kondisi bau sekarang", text: "Kotak berwarna ini menunjukkan kondisi bau di TPS saat ini. Hijau berarti normal, kuning sedang, merah tinggi. Data diperbarui tiap menit." },
-      { sel: "#map", title: "Denah TPS", text: "Ada empat titik pemantau di sekitar TPS. Seret denah untuk memutar, lalu klik titik untuk melihat detailnya." },
+      { sel: "#map", title: "Denah TPS", text: "Ada satu titik pemantau di TPS. Seret denah untuk memutar, lalu klik titik untuk melihat detailnya." },
       { sel: ".hero-cta", title: "Laporkan bau", text: "Mencium bau menyengat? Tekan tombol ini, pilih seberapa bau, lalu ceritakan singkat. Laporan langsung masuk ke pengelola TPS." },
       { sel: "#reports", title: "Pantau laporan Anda", text: "Laporan yang Anda kirim muncul di sini beserta statusnya: Baru, Diproses, atau Selesai." }
     ] : [
-      { sel: "#statusSlot", title: "Status TPS", text: "Status TPS diambil dari node aktif yang tingkat baunya paling tinggi. Di bawahnya ada jumlah node per tingkat dan notifikasi terbaru." },
+      { sel: "#statusSlot", title: "Status TPS", text: "Kotak ini menunjukkan tingkat bau TPS dari node yang memantaunya. Di bawahnya ada jumlah node per tingkat dan notifikasi terbaru." },
       { sel: "#map", title: "Denah 3D", text: "Seret untuk memutar, pakai + dan − untuk zoom, dan klik node untuk membuka detailnya. Tombol 2D mengganti ke denah datar." },
       { sel: "#cards", title: "Kondisi tiap node", text: "Setiap kartu menunjukkan tingkat bau, tren 15 pembacaan terakhir, suhu, kelembapan, dan grafik 60 menit. Klik kartu untuk melihat riwayat dan mengekspor CSV." },
       { sel: ".nav", title: "Laporan dan notifikasi", text: "Buka Laporan warga untuk menindaklanjuti keluhan, dan Notifikasi untuk melihat riwayat peringatan yang dikirim." + (user.role === "Admin" ? " Menu Kelola node untuk mendaftarkan node dan mengukur R0." : "") }

@@ -18,12 +18,9 @@ class MockApi implements SmartTpsApi, MockControls {
   static const _offlineMs = 180000; // NFR-05: node tanpa data > 180 detik = tidak aktif
   static const _maxRangeMs = 7 * 24 * 60 * _min; // batas rentang riwayat per permintaan
 
-  // Empat node bawaan punya sinyal contoh. Node yang didaftarkan admin belum punya data.
+  // Satu node bawaan punya sinyal contoh. Node yang didaftarkan admin belum punya data.
   static const _defaultNodes = [
     (id: 'N1', nama: 'Pojok barat laut, dekat pos jaga', x: 4.0, y: 3.5),
-    (id: 'N2', nama: 'Sisi selatan, dekat gerbang', x: 13.5, y: 13.0),
-    (id: 'N3', nama: 'Sisi barat, dekat saluran air', x: 3.5, y: 11.5),
-    (id: 'N4', nama: 'Sisi timur, dekat bak kontainer', x: 21.0, y: 7.0),
   ];
 
   // Seberapa kuat tiap sensor bereaksi terhadap bau (kolom `a` di web) dan R0 rujukan (kΩ).
@@ -35,22 +32,13 @@ class MockApi implements SmartTpsApi, MockControls {
   static const _scenarioNames = ['Siang ramai', 'Pagi normal', 'Setelah pengangkutan'];
   static const _scenarios = [
     {
-      'N1': (f: .20, t: .22, d: 0.0, off: 0),
-      'N2': (f: .30, t: .48, d: .002, off: 0),
-      'N3': (f: .28, t: .30, d: 0.0, off: 9),
-      'N4': (f: .50, t: .84, d: .001, off: 0),
+      'N1': (f: .50, t: .84, d: .001, off: 0),
     },
     {
       'N1': (f: .15, t: .16, d: 0.0, off: 0),
-      'N2': (f: .22, t: .24, d: 0.0, off: 0),
-      'N3': (f: .20, t: .19, d: 0.0, off: 0),
-      'N4': (f: .30, t: .31, d: 0.0, off: 0),
     },
     {
-      'N1': (f: .30, t: .18, d: 0.0, off: 0),
-      'N2': (f: .55, t: .30, d: -.001, off: 0),
-      'N3': (f: .35, t: .22, d: 0.0, off: 0),
-      'N4': (f: .82, t: .33, d: -.002, off: 0),
+      'N1': (f: .82, t: .33, d: -.002, off: 0),
     },
   ];
 
@@ -119,12 +107,12 @@ class MockApi implements SmartTpsApi, MockControls {
     _deletedBefore = {};
     DateTime ago(int m) => DateTime.fromMillisecondsSinceEpoch(t0 - m * _min);
     _reports = [
-      Report(id: 147, t: ago(12), node: 'N4', felt: 2, text: 'Bau busuk sampai ke halte angkot di depan terminal, sudah dari jam satu siang.', status: ReportStatus.baru, by: null, pelapor: 'warga'),
-      Report(id: 146, t: ago(38), node: 'N2', felt: 1, text: 'Air lindi menggenang di dekat gerbang, baunya terbawa angin ke warung.', status: ReportStatus.baru, by: null, pelapor: 'warga2'),
+      Report(id: 147, t: ago(12), node: 'N1', felt: 2, text: 'Bau busuk sampai ke halte angkot di depan terminal, sudah dari jam satu siang.', status: ReportStatus.baru, by: null, pelapor: 'warga'),
+      Report(id: 146, t: ago(38), node: 'N1', felt: 1, text: 'Air lindi menggenang di dekat gerbang, baunya terbawa angin ke warung.', status: ReportStatus.baru, by: null, pelapor: 'warga2'),
       Report(id: 145, t: ago(132), node: null, felt: 2, text: 'Ada pembakaran sampah plastik di belakang TPS, asapnya masuk ke rumah.', status: ReportStatus.diproses, by: 'pengelola', pelapor: 'warga3'),
-      Report(id: 144, t: ago(300), node: 'N4', felt: 1, text: 'Bak kontainer penuh dan belum diangkut sejak Senin.', status: ReportStatus.diproses, by: 'pengelola', pelapor: 'warga'),
+      Report(id: 144, t: ago(300), node: 'N1', felt: 1, text: 'Bak kontainer penuh dan belum diangkut sejak Senin.', status: ReportStatus.diproses, by: 'pengelola', pelapor: 'warga'),
       Report(id: 143, t: ago(1200), node: 'N1', felt: 0, text: 'Bau mulai tercium sejak pagi, belum terlalu parah.', status: ReportStatus.selesai, by: 'pengelola', pelapor: 'warga2'),
-      Report(id: 142, t: ago(1500), node: 'N3', felt: 1, text: 'Saluran air di sisi barat mampet, bau saat sore hari.', status: ReportStatus.selesai, by: 'pengelola', pelapor: 'warga3'),
+      Report(id: 142, t: ago(1500), node: 'N1', felt: 1, text: 'Saluran air di sisi barat mampet, bau saat sore hari.', status: ReportStatus.selesai, by: 'pengelola', pelapor: 'warga3'),
     ];
   }
 

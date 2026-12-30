@@ -1,6 +1,6 @@
 # SMART-TPS — Frontend Web
 
-Frontend dashboard SMART-TPS empat node. Alurnya mengikuti web SMART-TPS terdahulu (login → dashboard → detail → laporan),
+Frontend dashboard SMART-TPS satu node. Alurnya mengikuti web SMART-TPS terdahulu (login → dashboard → detail → laporan),
 dengan isi yang disesuaikan ke proposal (SRS 4.5.1, SDD 5.2.4, Tabel 5.5).
 
 Semua data datang dari backend Django (`web/backend`) lewat `js/api.js`. Alamat backend diatur di `js/config.js`.
@@ -13,7 +13,7 @@ dan meneruskan `/api` ke Django, jadi web dan API satu alamat.
 Untuk mengembangkan web saja, jalankan backend lokal dan satu server yang meneruskan `/api`:
 
 ```bash
-cd web/backend && DEBUG=1 python manage.py migrate && python manage.py bootstrap   # SQLite, node N1-N4
+cd web/backend && DEBUG=1 python manage.py migrate && python manage.py bootstrap   # SQLite, node N1
 DEBUG=1 python manage.py runserver 8000
 ```
 
@@ -67,7 +67,7 @@ web/frontend/
 ├── css/style.css       token warna (terang & gelap), layout, komponen
 └── js/
     ├── vendor/         Three.js r147 + OrbitControls (disimpan lokal, jalan tanpa internet)
-    ├── scene3d.js      denah TPS 3D: pagar, timbunan, bak kontainer, 4 node berwarna sesuai tingkat bau
+    ├── scene3d.js      denah TPS 3D: pagar, timbunan, bak kontainer, node berwarna sesuai tingkat bau
     ├── config.js       alamat backend (kosong = satu alamat dengan web)
     ├── api.js          fungsi Api.* yang memanggil backend
     ├── ui.js           komponen bersama: navbar, cek login, denah 2D/3D, grafik, toast
