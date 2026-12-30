@@ -134,7 +134,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(
-                        'TPS TERMINAL RAJABASA · ${d?.status.nodes.length ?? 4} NODE · 9 SENSOR GAS',
+                        'TPS TERMINAL RAJABASA · ${d?.status.nodes.length ?? 1} NODE · 9 SENSOR GAS',
                         style: AppFonts.mono(size: 11, color: AppPalette.deckInk3).copyWith(letterSpacing: 1.2),
                       ),
                       const SizedBox(height: 6),
@@ -304,7 +304,7 @@ class _StatusCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(children: [
               const Expanded(
-                child: Text('Status TPS = node aktif dengan tingkat bau tertinggi', style: TextStyle(color: AppPalette.deckInk3, fontSize: 12)),
+                child: Text('Satu node memantau satu TPS', style: TextStyle(color: AppPalette.deckInk3, fontSize: 12)),
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),

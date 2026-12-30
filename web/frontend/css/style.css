@@ -175,9 +175,6 @@ textarea { min-height: 110px; resize: vertical; }
 .tps-alerts .al { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; font-size: 13.5px; color: var(--deck-ink); padding: 9px 11px; border-radius: var(--r); background: rgba(255, 255, 255, .035); border: 1px solid var(--deck-line); border-left: 3px solid var(--ca); }
 .tps-alerts .al time { font-family: var(--f-mono); font-size: 12px; color: var(--deck-ink-3); }
 .tps-foot { font-size: 12.5px; color: var(--deck-ink-3); display: flex; align-items: center; gap: 8px; }
-.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #34D17A; box-shadow: 0 0 0 0 rgba(52, 209, 122, .6); animation: live 2s infinite; flex: none; }
-@keyframes live { 0% { box-shadow: 0 0 0 0 rgba(52, 209, 122, .55); } 70% { box-shadow: 0 0 0 8px rgba(52, 209, 122, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 209, 122, 0); } }
-@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
 /* ---------- peta (3D / 2D) ---------- */
 .map { position: relative; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--deck-line); background: radial-gradient(120% 90% at 50% 0%, #1A3152 0%, #0F1D31 60%, #0B1525 100%); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6); min-width: 0; }
@@ -252,7 +249,7 @@ div.s3-label { cursor: default; }
 .sec-head p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-3); }
 
 /* ---------- kartu node ---------- */
-.node-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.node-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 @media (max-width: 1100px) { .node-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .node-cards { grid-template-columns: minmax(0, 1fr); } }
 .ncard { position: relative; display: grid; gap: 10px; padding: 16px 16px 12px; border-radius: var(--r-lg); background: var(--sheet); border: 1px solid var(--rule-2); box-shadow: var(--sh-1); text-decoration: none; color: var(--ink); overflow: hidden; transition: transform .15s ease, box-shadow .15s ease, border-color .15s; min-width: 0; }

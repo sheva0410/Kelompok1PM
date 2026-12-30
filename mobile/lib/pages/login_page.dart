@@ -68,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
               const BrandMark(),
               const SizedBox(height: 28),
               Text(
-                'Bau sampah terpantau dari empat titik, setiap menit.',
+                'Bau sampah terpantau dari titik pemantau, setiap menit.',
                 style: AppFonts.display(size: 30, color: Colors.white, weight: FontWeight.w600).copyWith(height: 1.1),
               ),
               const SizedBox(height: 10),
